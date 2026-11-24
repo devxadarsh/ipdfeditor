@@ -2196,3 +2196,23 @@ Do not upload user documents.
 Preserve the Stitch UI.
 
 Build iPDFEditor as a professional, responsive, privacy-first Angular application.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
+
+Rules:
+- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- Task-to-file workflow:
+  1. Run `graphify query "<task or feature>" --budget 1200`.
+  2. Treat each returned `NODE` line as a file pointer: open `source_file`, then the line at `source_location`.
+  3. For call chains or "how does X reach Y", use `graphify query "<task>" --dfs` or `graphify path "X" "Y"`.
+  4. Use `graphify explain "<symbol>"` when the task names one class, service, or component.
+  5. Only fall back to raw grep/glob when the graph has no matching nodes or the task is about stale graph output.
+- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost). A post-commit hook also refreshes the graph automatically; run the command manually while iterating before a commit.
+- Vendored and generated files are excluded in `.graphifyignore` (notably `public/pdf.worker.min.mjs`) so the graph stays focused on project source.

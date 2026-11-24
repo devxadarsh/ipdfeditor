@@ -12,10 +12,17 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/**
- * Creates a valid Microsoft Word (.docx) file Blob from text paragraphs
- */
-export function createDocxBlob(text: string, title = 'Converted Document'): Blob {
+const PAGE_BREAK_XML =
+  '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+
+function paragraphXml(text: string): string {
+  return `<w:p><w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`;
+}
+
+function buildDocxBlob(
+  pages: ReadonlyArray<readonly string[]>,
+  title: string,
+): Blob {
   const encoder = new TextEncoder();
 
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -30,15 +37,24 @@ export function createDocxBlob(text: string, title = 'Converted Document'): Blob
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>`;
 
-  // Split text into paragraphs and wrap in OpenXML tags
-  const paragraphs = text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+  const bodyParts: string[] = [];
+  pages.forEach((lines, pageIndex) => {
+    if (pageIndex > 0) {
+      bodyParts.push(PAGE_BREAK_XML);
+    }
+    const cleaned = lines
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    if (cleaned.length === 0) {
+      bodyParts.push('<w:p/>');
+      return;
+    }
+    bodyParts.push(...cleaned.map(paragraphXml));
+  });
 
-  const paragraphsXml = paragraphs
-    .map((p) => `<w:p><w:r><w:t xml:space="preserve">${escapeXml(p)}</w:t></w:r></w:p>`)
-    .join('\n');
+  if (bodyParts.length === 0) {
+    bodyParts.push('<w:p/>');
+  }
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
@@ -56,7 +72,7 @@ export function createDocxBlob(text: string, title = 'Converted Document'): Blob
         <w:t>${escapeXml(title)}</w:t>
       </w:r>
     </w:p>
-    ${paragraphsXml}
+    ${bodyParts.join('\n')}
     <w:sectPr>
       <w:pgSz w:w="12240" w:h="15840"/>
       <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
@@ -74,4 +90,26 @@ export function createDocxBlob(text: string, title = 'Converted Document'): Blob
   return new Blob([zipBytes as BlobPart], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   });
+}
+
+/**
+ * Creates a valid Microsoft Word (.docx) file Blob from text paragraphs.
+ */
+export function createDocxBlob(text: string, title = 'Converted Document'): Blob {
+  const paragraphs = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  return buildDocxBlob([paragraphs], title);
+}
+
+/**
+ * Creates a valid Microsoft Word (.docx) file Blob from page-separated lines.
+ * Each outer array item becomes a Word page.
+ */
+export function createDocxFromPages(
+  pages: ReadonlyArray<readonly string[]>,
+  title = 'Converted Document',
+): Blob {
+  return buildDocxBlob(pages, title);
 }

@@ -1,6 +1,7 @@
 import {
   Component,
   signal,
+  computed,
   output,
   inject,
   ElementRef,
@@ -32,8 +33,22 @@ export class FileDropzoneComponent {
   readonly multiple = input(false);
   readonly accept = input('application/pdf,.pdf');
   readonly label = input('Drop a PDF here or click to browse');
+  readonly fileKind = input<'pdf' | 'image'>('pdf');
+  readonly guardUnsaved = input(true);
 
   readonly filesLoaded = output<LoadedFile[]>();
+
+  readonly hintText = computed(() => {
+    const kind = this.fileKind();
+    const limit = formatBytes(500 * 1024 * 1024);
+    return kind === 'image'
+      ? `PNG, JPEG, WebP, GIF, BMP or SVG · up to ${limit}`
+      : `PDF only · up to ${limit}`;
+  });
+
+  readonly actionLabel = computed(() =>
+    this.fileKind() === 'image' ? 'Choose Image File' : 'Choose PDF File',
+  );
 
   openPicker(): void {
     this.fileInput().nativeElement.click();
@@ -68,7 +83,9 @@ export class FileDropzoneComponent {
       return;
     }
 
-    if (this.state.modified()) {
+    const isImage = this.fileKind() === 'image';
+
+    if (!isImage && this.guardUnsaved() && this.state.modified()) {
       const result = await this.dialog.confirm({
         title: 'Unsaved Changes',
         message:
@@ -91,7 +108,9 @@ export class FileDropzoneComponent {
       }
     }
 
-    const loaded = await this.files.loadFiles(files);
+    const loaded = isImage
+      ? await this.files.loadImages(files)
+      : await this.files.loadFiles(files);
     if (loaded.length) {
       this.zone.run(() => this.filesLoaded.emit(loaded));
     }

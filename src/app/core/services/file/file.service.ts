@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '../../services/toast.service';
-import { verifyPdfMagic } from '../../utilities/file.util';
+import { verifyImageFile, verifyPdfMagic } from '../../utilities/file.util';
 import { LoadedFile } from '../../models/file.models';
 import { DownloadService } from '../download/download.service';
 import { DocumentStorageService } from '../storage/document-storage.service';
@@ -66,6 +66,34 @@ export class FileService {
         loaded[0].data,
         loaded[0].sizeBytes,
       );
+    }
+    return loaded;
+  }
+
+  /**
+   * Loads image files for tools that do not edit a PDF document.
+   *
+   * This deliberately bypasses PDF magic-byte validation and the recent /
+   * auto-save stores so image tools never pollute the editor's document state.
+   */
+  async loadImages(files: ReadonlyArray<File>): Promise<LoadedFile[]> {
+    const loaded: LoadedFile[] = [];
+    for (const file of files) {
+      try {
+        await verifyImageFile(file);
+        const data = await file.arrayBuffer();
+        loaded.push({
+          file,
+          name: file.name,
+          sizeBytes: file.size,
+          data,
+          loadedAt: Date.now(),
+        });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'The image could not be read.';
+        this.toasts.error(`${file.name}: ${message}`);
+      }
     }
     return loaded;
   }

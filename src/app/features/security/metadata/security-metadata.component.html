@@ -51,6 +51,7 @@
             <div class="pf-landing-dropzone">
               <app-file-dropzone
                 [multiple]="false"
+                [guardUnsaved]="false"
                 label="Tap to Choose or Drop PDF to Inspect Metadata"
                 (filesLoaded)="onFileLoaded($event)"
               />

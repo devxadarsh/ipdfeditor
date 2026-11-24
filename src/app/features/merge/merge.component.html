@@ -32,6 +32,7 @@
             <div class="pf-landing-dropzone">
               <app-file-dropzone
                 [multiple]="true"
+                [guardUnsaved]="false"
                 label="Choose or Drop PDF Files to Merge"
                 (filesLoaded)="addFiles($event)"
               />

@@ -77,9 +77,15 @@ export class SecurityVerifyComponent {
       if (sigResult.hasSignature) {
         this.activeTab.set('signature');
         if (sigResult.overallStatus === 'valid') {
-          this.toasts.success('Digital signature verified: Document is authentic!');
-        } else {
+          this.toasts.success(
+            'Signature integrity verified. Certificate trust was not evaluated offline.',
+          );
+        } else if (sigResult.overallStatus === 'tampered') {
           this.toasts.warning('Warning: Document signature is invalid or altered.');
+        } else {
+          this.toasts.info(
+            'A signature was found, but its algorithm could not be fully verified offline.',
+          );
         }
       } else {
         this.activeTab.set('forensics');

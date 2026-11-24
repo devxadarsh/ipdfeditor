@@ -14,6 +14,39 @@
       <p class="tool-header__subtitle">{{ currentSeoConfig().subHeading }}</p>
     </header>
 
+    <!-- Offscreen pdf.js host used for rasterization and text extraction.
+         It must stay mounted and laid out so pdf.js can initialize, but it is
+         never visible or interactive. -->
+    @if (docUrl()) {
+      <div class="convert-processing-host" aria-hidden="true">
+        <ngx-extended-pdf-viewer
+          [src]="docUrl()!"
+          [showToolbar]="false"
+          [showSidebarButton]="false"
+          [showOpenFileButton]="false"
+          [showPrintButton]="false"
+          [showDownloadButton]="false"
+          [showPresentationModeButton]="false"
+          [showFindButton]="false"
+          [showPagingButtons]="false"
+          [showZoomButtons]="false"
+          [showSecondaryToolbarButton]="false"
+          [showPropertiesButton]="false"
+          [showBorders]="false"
+          [showTextEditor]="false"
+          [showEditorButtons]="false"
+          [showStampEditor]="false"
+          [showCommentEditor]="false"
+          [showDrawEditor]="false"
+          [showHighlightEditor]="false"
+          [showSignatureEditor]="false"
+          [textLayer]="false"
+          (pagesLoaded)="onProcessingPagesLoaded($event)"
+          (pdfLoadingFailed)="onProcessingLoadFailed($event)"
+        ></ngx-extended-pdf-viewer>
+      </div>
+    }
+
     <div class="tool-page__body">
       <!-- Mode Selection Segmented Pill Tabs -->
       <div class="convert-nav-tabs">
@@ -45,6 +78,8 @@
               <app-file-dropzone
                 [multiple]="current.id === 'img-pdf'"
                 [accept]="current.accept"
+                [fileKind]="current.id === 'img-pdf' ? 'image' : 'pdf'"
+                [guardUnsaved]="false"
                 [label]="current.id === 'img-pdf' ? 'Choose or Drop Image Files' : 'Choose or Drop a PDF File'"
                 (filesLoaded)="onFilesLoaded($event)"
               />

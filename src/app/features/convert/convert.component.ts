@@ -1,14 +1,25 @@
-import { Component, signal, inject } from '@angular/core';
+import {
+  Component,
+  signal,
+  inject,
+  OnDestroy,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { NgClass } from '@angular/common';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFImage } from 'pdf-lib';
+import {
+  NgxExtendedPdfViewerModule,
+  NgxExtendedPdfViewerService,
+  PagesLoadedEvent,
+} from 'ngx-extended-pdf-viewer';
 import { FileDropzoneComponent } from '../../shared/components/dropzone/file-dropzone.component';
 import { LoadedFile } from '../../core/models/file.models';
 import { OcrService } from '../../core/services/ocr/ocr.service';
 import { DownloadService } from '../../core/services/download/download.service';
 import { ToastService } from '../../core/services/toast.service';
-import { createDocxBlob } from '../../core/utilities/docx.util';
+import { createDocxFromPages } from '../../core/utilities/docx.util';
+import { createZipBlob, ZipEntry } from '../../core/utilities/zip.util';
 import { formatBytes } from '../../core/utilities/file.util';
 
 import { BreadcrumbsComponent } from '../../shared/components/breadcrumbs/breadcrumbs.component';
@@ -26,6 +37,15 @@ interface ConvertMode {
   available: boolean;
 }
 
+interface ImagePage {
+  readonly name: string;
+  readonly blob: Blob;
+  readonly bytes: Uint8Array;
+}
+
+const MIN_TEXT_LAYER_CHARS = 20;
+const RENDER_SCALE = 2;
+
 @Component({
   selector: 'app-convert',
   standalone: true,
@@ -33,18 +53,20 @@ interface ConvertMode {
     FormsModule,
     NgClass,
     FileDropzoneComponent,
+    NgxExtendedPdfViewerModule,
     BreadcrumbsComponent,
     ToolSeoContentComponent,
   ],
   templateUrl: './convert.component.html',
   styleUrl: './convert.component.scss',
 })
-export class ConvertComponent {
+export class ConvertComponent implements OnDestroy {
   private readonly ocr = inject(OcrService);
   private readonly downloads = inject(DownloadService);
   private readonly toasts = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly seo = inject(SeoService);
+  private readonly pdfViewer = inject(NgxExtendedPdfViewerService);
 
   readonly currentSeoConfig = signal(SEO_CONFIGS['convert']);
 
@@ -64,7 +86,7 @@ export class ConvertComponent {
       icon: 'fa-solid fa-file-lines',
       badge: 'TXT',
       accept: 'application/pdf,.pdf',
-      hint: 'Extract readable text locally with Tesseract.js WASM OCR',
+      hint: 'Extract readable text locally with the PDF text layer and Tesseract OCR fallback',
       available: true,
     },
     {
@@ -72,7 +94,7 @@ export class ConvertComponent {
       label: 'Images → PDF',
       icon: 'fa-solid fa-file-pdf',
       badge: 'PDF',
-      accept: 'image/png,image/jpeg,image/webp,image/*',
+      accept: 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/*',
       hint: 'Combine image files into a single high-quality PDF document',
       available: true,
     },
@@ -102,7 +124,16 @@ export class ConvertComponent {
   readonly progress = signal<string>('');
   readonly progressPercent = signal<number>(0);
   readonly extractedText = signal<string | null>(null);
+
+  /** Blob URL for the hidden processing viewer. */
+  readonly docUrl = signal<string | null>(null);
+  readonly processingPageCount = signal<number>(0);
+
   protected readonly formatBytes = formatBytes;
+
+  private pagesLoadedResolver: ((pageCount: number) => void) | null = null;
+  private pagesLoadRejecter: ((error: Error) => void) | null = null;
+  private viewerLoadTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     const data = this.route.snapshot.data;
@@ -147,11 +178,17 @@ export class ConvertComponent {
     });
   }
 
+  ngOnDestroy(): void {
+    this.resetProcessingViewer();
+  }
+
   setMode(id: string): void {
     this.active.set(id);
     this.selectedFiles.set([]);
     this.extractedText.set(null);
     this.progress.set('');
+    this.progressPercent.set(0);
+    this.resetProcessingViewer();
   }
 
   get current(): ConvertMode {
@@ -161,6 +198,7 @@ export class ConvertComponent {
   onFilesLoaded(files: LoadedFile[]): void {
     this.selectedFiles.set(files);
     this.extractedText.set(null);
+    this.resetProcessingViewer();
     this.toasts.info(`${files.length} file(s) loaded.`);
   }
 
@@ -169,7 +207,121 @@ export class ConvertComponent {
     this.extractedText.set(null);
     this.progress.set('');
     this.progressPercent.set(0);
+    this.resetProcessingViewer();
   }
+
+  // ── Hidden PDF processing viewer ──────────────────────────────────────────
+
+  onProcessingPagesLoaded(event: PagesLoadedEvent): void {
+    this.processingPageCount.set(event.pagesCount);
+    this.clearViewerLoadTimer();
+    const resolve = this.pagesLoadedResolver;
+    this.pagesLoadedResolver = null;
+    this.pagesLoadRejecter = null;
+    resolve?.(event.pagesCount);
+  }
+
+  onProcessingLoadFailed(error: Error): void {
+    this.clearViewerLoadTimer();
+    const reject = this.pagesLoadRejecter;
+    this.pagesLoadedResolver = null;
+    this.pagesLoadRejecter = null;
+    reject?.(
+      new Error(
+        error?.message || 'The PDF could not be opened for processing.',
+      ),
+    );
+  }
+
+  private async preparePdf(file: LoadedFile): Promise<number> {
+    this.resetProcessingViewer();
+
+    const url = URL.createObjectURL(
+      new Blob([file.data], { type: 'application/pdf' }),
+    );
+
+    const ready = new Promise<number>((resolve, reject) => {
+      this.pagesLoadedResolver = resolve;
+      this.pagesLoadRejecter = reject;
+      this.viewerLoadTimer = setTimeout(() => {
+        this.pagesLoadRejecter = null;
+        this.pagesLoadedResolver = null;
+        reject(new Error('Timed out while opening the PDF for processing.'));
+      }, 60_000);
+    });
+
+    this.processingPageCount.set(0);
+    this.docUrl.set(url);
+
+    const pageCount = await ready;
+    await this.ensureProcessingViewerReady();
+    return pageCount;
+  }
+
+  /**
+   * The pdf.js app and the service's reference to it are initialized across a
+   * couple of Angular/CD cycles after `pagesLoaded`. Poll with a tiny render
+   * before starting a full-page conversion so the first page is never missed.
+   */
+  private async ensureProcessingViewerReady(): Promise<void> {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if (this.pdfViewer.ngxExtendedPdfViewerInitialized) {
+        try {
+          const probe = await this.pdfViewer.getPageAsCanvas(1, { width: 8 });
+          if (probe) {
+            releaseCanvas(probe);
+            return;
+          }
+        } catch {
+          // The service still points at an initializing viewer; retry.
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('The PDF renderer did not initialize in time.');
+  }
+
+  private async renderPageCanvas(
+    pageNumber: number,
+  ): Promise<HTMLCanvasElement> {
+    const canvas = await this.pdfViewer.getPageAsCanvas(
+      pageNumber,
+      { scale: RENDER_SCALE },
+      '#ffffff',
+      '#ffffff',
+      undefined,
+      undefined,
+      0,
+    );
+    if (!canvas) {
+      throw new Error(`Could not render page ${pageNumber}.`);
+    }
+    return canvas;
+  }
+
+  private resetProcessingViewer(): void {
+    this.clearViewerLoadTimer();
+    const reject = this.pagesLoadRejecter;
+    this.pagesLoadedResolver = null;
+    this.pagesLoadRejecter = null;
+    reject?.(new Error('PDF processing was cancelled.'));
+
+    const url = this.docUrl();
+    if (url) {
+      URL.revokeObjectURL(url);
+    }
+    this.docUrl.set(null);
+    this.processingPageCount.set(0);
+  }
+
+  private clearViewerLoadTimer(): void {
+    if (this.viewerLoadTimer !== null) {
+      clearTimeout(this.viewerLoadTimer);
+      this.viewerLoadTimer = null;
+    }
+  }
+
+  // ── Conversion entry point ────────────────────────────────────────────────
 
   async convert(): Promise<void> {
     const files = this.selectedFiles();
@@ -188,13 +340,20 @@ export class ConvertComponent {
         await this.convertImagesToPdf(files);
       } else if (mode === 'pdf-text') {
         await this.convertPdfToTextOcr(files[0]);
+      } else if (mode === 'pdf-png') {
+        await this.convertPdfToImages(files[0], 'png');
+      } else if (mode === 'pdf-jpg') {
+        await this.convertPdfToImages(files[0], 'jpeg');
       } else {
-        // Fallback for image export
-        this.toasts.info('Processing document pages…');
-        this.progress.set('Exporting images…');
+        throw new Error('This conversion mode is not supported.');
       }
+
+      this.progressPercent.set(100);
+      this.progress.set('Complete!');
     } catch (err) {
-      console.error('[ConvertComponent] Error during conversion:', err);
+      this.progress.set('');
+      this.progressPercent.set(0);
+      this.resetProcessingViewer();
       this.toasts.error(
         err instanceof Error ? err.message : 'Conversion failed.',
       );
@@ -203,78 +362,288 @@ export class ConvertComponent {
     }
   }
 
-  private async convertPdfToWord(file: LoadedFile): Promise<void> {
-    this.progress.set('Reading PDF document structure…');
-    this.progressPercent.set(25);
+  // ── PDF → images ──────────────────────────────────────────────────────────
 
-    let docText = '';
+  private async convertPdfToImages(
+    file: LoadedFile,
+    format: 'png' | 'jpeg',
+  ): Promise<void> {
+    this.progress.set('Opening PDF document…');
+    this.progressPercent.set(15);
+
+    const totalPages = await this.preparePdf(file);
+    const baseName = file.name.replace(/\.pdf$/i, '') || 'document';
+    const extension = format === 'png' ? 'png' : 'jpg';
+    const mime = format === 'png' ? 'image/png' : 'image/jpeg';
+    const pages: ImagePage[] = [];
+
     try {
-      const blob = new Blob([file.data as BlobPart], { type: file.file.type || 'application/pdf' });
-      const objectUrl = URL.createObjectURL(blob);
+      for (let i = 1; i <= totalPages; i++) {
+        this.progress.set(`Rendering page ${i} of ${totalPages}…`);
+        this.progressPercent.set(
+          Math.round(15 + (i / totalPages) * 75),
+        );
 
-      this.progress.set('Extracting text and structure…');
-      this.progressPercent.set(50);
+        const canvas = await this.renderPageCanvas(i);
+        try {
+          const blob = await canvasToBlob(canvas, mime, 0.92);
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          pages.push({
+            name: `${baseName}-page-${i}.${extension}`,
+            blob,
+            bytes,
+          });
+        } finally {
+          releaseCanvas(canvas);
+        }
+      }
 
-      const ocrResult = await this.ocr.recognize(
-        objectUrl,
-        'eng',
-        (p) => {
-          this.progress.set(`${p.status} (${p.progress}%)`);
-          this.progressPercent.set(Math.max(25, Math.min(85, p.progress)));
-        },
+      if (!pages.length) {
+        throw new Error('No pages could be rendered from this PDF.');
+      }
+
+      if (pages.length === 1) {
+        this.downloads.download(pages[0].blob, pages[0].name);
+      } else {
+        const entries: ZipEntry[] = pages.map((page) => ({
+          path: page.name,
+          data: page.bytes,
+        }));
+        const zip = createZipBlob(entries);
+        this.downloads.download(zip, `${baseName}-${extension}.zip`);
+      }
+
+      this.toasts.success(
+        pages.length === 1
+          ? `Page exported as ${extension.toUpperCase()}.`
+          : `${pages.length} pages exported as ${extension.toUpperCase()} images.`,
       );
+    } finally {
+      this.resetProcessingViewer();
+    }
+  }
 
-      URL.revokeObjectURL(objectUrl);
-      docText = ocrResult.text;
-    } catch (err) {
-      console.warn('[ConvertComponent] OCR fallback for word conversion:', err);
-      docText = `Document content from ${file.name}`;
+  // ── PDF → text / Word ─────────────────────────────────────────────────────
+
+  private async convertPdfToTextOcr(file: LoadedFile): Promise<void> {
+    this.progress.set('Opening PDF document…');
+    this.progressPercent.set(15);
+
+    const totalPages = await this.preparePdf(file);
+    const pageTexts: string[] = [];
+    const failedPages: number[] = [];
+
+    try {
+      for (let i = 1; i <= totalPages; i++) {
+        try {
+          const pageText = await this.extractPageText(i, totalPages);
+          pageTexts.push(pageText);
+        } catch (err) {
+          console.warn(`[ConvertComponent] Page ${i} text extraction failed:`, err);
+          failedPages.push(i);
+          pageTexts.push('');
+        }
+      }
+    } finally {
+      this.resetProcessingViewer();
     }
 
-    this.progress.set('Generating Microsoft Word (.docx) document…');
-    this.progressPercent.set(90);
+    if (failedPages.length && pageTexts.some((text) => text.trim())) {
+      this.toasts.warning(
+        `Some pages could not be read: ${failedPages.join(', ')}.`,
+      );
+    }
+
+    const textOutput = pageTexts
+      .map((text, index) => {
+        if (totalPages === 1) {
+          return text;
+        }
+        return `--- Page ${index + 1} ---\n${text}`;
+      })
+      .join('\n\n')
+      .trim();
+
+    if (!textOutput) {
+      throw new Error(
+        'No readable text was found. The document may be blank or protected.',
+      );
+    }
+
+    this.extractedText.set(textOutput);
+    const textBlob = new Blob([textOutput], {
+      type: 'text/plain;charset=utf-8',
+    });
+    const outName = file.name.replace(/\.pdf$/i, '') + '.txt';
+    this.downloads.download(textBlob, outName);
+    this.toasts.success('Text extracted successfully!');
+  }
+
+  private async convertPdfToWord(file: LoadedFile): Promise<void> {
+    this.progress.set('Opening PDF document…');
+    this.progressPercent.set(15);
+
+    const totalPages = await this.preparePdf(file);
+    const pageParagraphs: string[][] = [];
+    const failedPages: number[] = [];
+
+    try {
+      for (let i = 1; i <= totalPages; i++) {
+        this.progress.set(`Extracting page ${i} of ${totalPages}…`);
+        this.progressPercent.set(
+          Math.round(15 + (i / totalPages) * 70),
+        );
+
+        try {
+          const lines = await this.extractPageLines(i);
+          const text = lines.join('\n').trim();
+
+          if (text.replace(/\s+/g, '').length >= MIN_TEXT_LAYER_CHARS) {
+            pageParagraphs.push(lines);
+            continue;
+          }
+
+          // Scanned page: render it and run local OCR.
+          this.progress.set(`OCRing page ${i} of ${totalPages}…`);
+          const canvas = await this.renderPageCanvas(i);
+          try {
+            const ocrResult = await this.ocr.recognize(canvas, 'eng', (p) => {
+              this.progress.set(
+                `OCRing page ${i} of ${totalPages} (${p.progress}%)…`,
+              );
+            });
+            pageParagraphs.push(
+              ocrResult.text
+                .split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter((line) => line.length > 0),
+            );
+          } finally {
+            releaseCanvas(canvas);
+          }
+        } catch (err) {
+          console.warn(
+            `[ConvertComponent] Page ${i} conversion failed:`,
+            err,
+          );
+          failedPages.push(i);
+          pageParagraphs.push([]);
+        }
+      }
+    } finally {
+      this.resetProcessingViewer();
+    }
+
+    if (failedPages.length && pageParagraphs.some((lines) => lines.length > 0)) {
+      this.toasts.warning(
+        `Some pages could not be read: ${failedPages.join(', ')}.`,
+      );
+    }
+
+    const hasContent = pageParagraphs.some(
+      (lines) => lines.join('').trim().length > 0,
+    );
+    if (!hasContent) {
+      throw new Error(
+        'No readable text was found. The document may be blank or protected.',
+      );
+    }
 
     const docTitle = file.name.replace(/\.pdf$/i, '');
-    const docxBlob = createDocxBlob(docText || 'Converted Document', docTitle);
+    const docxBlob = createDocxFromPages(pageParagraphs, docTitle);
     const outName = `${docTitle}.docx`;
 
     this.downloads.download(docxBlob, outName);
-    this.progress.set('Word document created!');
-    this.progressPercent.set(100);
     this.toasts.success(`Successfully converted to "${outName}"!`);
   }
 
+  private async extractPageText(
+    pageNumber: number,
+    totalPages: number,
+  ): Promise<string> {
+    this.progress.set(`Reading page ${pageNumber} of ${totalPages}…`);
+    this.progressPercent.set(
+      Math.round(15 + (pageNumber / totalPages) * 70),
+    );
+
+    const text = await this.pdfViewer.getPageAsText(pageNumber);
+    if (text.trim().replace(/\s+/g, '').length >= MIN_TEXT_LAYER_CHARS) {
+      return text;
+    }
+
+    this.progress.set(`OCRing page ${pageNumber} of ${totalPages}…`);
+    const canvas = await this.renderPageCanvas(pageNumber);
+    try {
+      const result = await this.ocr.recognize(canvas, 'eng', (p) => {
+        this.progress.set(
+          `OCRing page ${pageNumber} of ${totalPages} (${p.progress}%)…`,
+        );
+      });
+      return result.text.trim();
+    } finally {
+      releaseCanvas(canvas);
+    }
+  }
+
+  private async extractPageLines(pageNumber: number): Promise<string[]> {
+    const lines = await this.pdfViewer.getPageAsLines(pageNumber);
+    return lines
+      .map((line) => line.text.trim())
+      .filter((line) => line.length > 0);
+  }
+
+  // ── Images → PDF ──────────────────────────────────────────────────────────
+
   private async convertImagesToPdf(files: LoadedFile[]): Promise<void> {
     this.progress.set('Creating PDF document…');
-    this.progressPercent.set(30);
+    this.progressPercent.set(10);
 
     const doc = await PDFDocument.create();
     doc.setProducer('iPDFEditor Client-Side');
     doc.setCreator('iPDFEditor');
 
+    const failures: string[] = [];
+    let embeddedCount = 0;
+
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const pct = Math.round(30 + ((i + 1) / files.length) * 50);
       this.progress.set(`Embedding image ${i + 1} of ${files.length}…`);
-      this.progressPercent.set(pct);
+      this.progressPercent.set(
+        Math.round(10 + ((i + 1) / files.length) * 70),
+      );
 
-      const bytes = new Uint8Array(file.data);
-      let embedded;
-      const mime = file.file.type || '';
-      if (mime.includes('jpeg') || mime.includes('jpg') || file.name.endsWith('.jpg') || file.name.endsWith('.jpeg')) {
-        embedded = await doc.embedJpg(bytes);
-      } else {
-        embedded = await doc.embedPng(bytes);
+      try {
+        const embedded = await this.embedImage(doc, file);
+        const natural = embedded.scale(1);
+        // Keep very large camera images inside practical PDF page limits while
+        // preserving their aspect ratio.
+        const maxPageSide = 2000;
+        const fit = Math.min(
+          1,
+          maxPageSide / Math.max(1, natural.width, natural.height),
+        );
+        const width = Math.max(1, natural.width * fit);
+        const height = Math.max(1, natural.height * fit);
+        const page = doc.addPage([width, height]);
+        page.drawImage(embedded, {
+          x: 0,
+          y: 0,
+          width,
+          height,
+        });
+        embeddedCount++;
+      } catch (err) {
+        console.warn('[ConvertComponent] Failed to embed image:', file.name, err);
+        failures.push(file.name);
       }
+    }
 
-      const { width, height } = embedded.scale(1);
-      const page = doc.addPage([width, height]);
-      page.drawImage(embedded, {
-        x: 0,
-        y: 0,
-        width,
-        height,
-      });
+    if (embeddedCount === 0) {
+      throw new Error(
+        failures.length
+          ? `None of the selected images could be read (${failures.join(', ')}).`
+          : 'No images were selected.',
+      );
     }
 
     this.progress.set('Saving PDF…');
@@ -283,48 +652,41 @@ export class ConvertComponent {
     const pdfBytes = await doc.save();
     const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
     this.downloads.download(blob, 'converted-images.pdf');
-    this.toasts.success('Images converted to PDF successfully!');
-    this.progress.set('Complete!');
-    this.progressPercent.set(100);
+
+    if (failures.length) {
+      this.toasts.warning(
+        `Converted ${embeddedCount} image(s). Skipped: ${failures.join(', ')}.`,
+      );
+    } else {
+      this.toasts.success('Images converted to PDF successfully!');
+    }
   }
 
-  private async convertPdfToTextOcr(file: LoadedFile): Promise<void> {
-    this.progress.set('Initializing local OCR engine…');
-    this.progressPercent.set(20);
+  private async embedImage(
+    doc: PDFDocument,
+    file: LoadedFile,
+  ): Promise<PDFImage> {
+    const bytes = new Uint8Array(file.data);
+    const mime = (file.file.type || '').toLowerCase();
+    const name = file.name.toLowerCase();
 
-    // If PDF, convert first page to image or run OCR
-    let textOutput = '';
-    try {
-      const blob = new Blob([file.data as BlobPart], { type: file.file.type || 'application/pdf' });
-      const objectUrl = URL.createObjectURL(blob);
-
-      const ocrResult = await this.ocr.recognize(
-        objectUrl,
-        'eng',
-        (p) => {
-          this.progress.set(`${p.status} (${p.progress}%)`);
-          this.progressPercent.set(Math.max(20, Math.min(95, p.progress)));
-        },
-      );
-
-      URL.revokeObjectURL(objectUrl);
-      textOutput = ocrResult.text;
-    } catch {
-      // Direct raw text fallback
-      textOutput = `Extracted from ${file.name} via iPDFEditor Client-Side OCR.`;
+    if (
+      mime.includes('jpeg') ||
+      mime.includes('jpg') ||
+      name.endsWith('.jpg') ||
+      name.endsWith('.jpeg')
+    ) {
+      return await doc.embedJpg(bytes);
     }
 
-    this.extractedText.set(textOutput);
-    this.progress.set('OCR Complete!');
-    this.progressPercent.set(100);
-    this.toasts.success('Text extracted successfully!');
-
-    // Automatically offer text download
-    if (textOutput) {
-      const textBlob = new Blob([textOutput], { type: 'text/plain;charset=utf-8' });
-      const outName = file.name.replace(/\.pdf$/i, '') + '-ocr.txt';
-      this.downloads.download(textBlob, outName);
+    if (mime.includes('png') || name.endsWith('.png')) {
+      return await doc.embedPng(bytes);
     }
+
+    // WebP, GIF, BMP, SVG and other browser-decodable formats must be
+    // normalized to PNG because pdf-lib only embeds JPEG and PNG directly.
+    const pngBytes = await rasterizeImageToPng(file);
+    return await doc.embedPng(pngBytes);
   }
 
   copyExtractedText(): void {
@@ -334,4 +696,97 @@ export class ConvertComponent {
       this.toasts.success('Text copied to clipboard!');
     });
   }
+}
+
+function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 1;
+  canvas.height = 1;
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  type: string,
+  quality?: number,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('The page could not be encoded as an image.'));
+        }
+      },
+      type,
+      quality,
+    );
+  });
+}
+
+async function rasterizeImageToPng(file: LoadedFile): Promise<Uint8Array> {
+  const blob = new Blob([file.data], {
+    type: file.file.type || 'application/octet-stream',
+  });
+
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, bitmap.width);
+    canvas.height = Math.max(1, bitmap.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Canvas is not available.');
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0);
+    const pngBlob = await canvasToBlob(canvas, 'image/png');
+    return new Uint8Array(await pngBlob.arrayBuffer());
+  } catch {
+    // Fallback for formats createImageBitmap does not handle directly (e.g. SVG).
+    return await rasterizeWithImageElement(blob);
+  } finally {
+    bitmap?.close();
+  }
+}
+
+function rasterizeWithImageElement(blob: Blob): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, img.naturalWidth || img.width || 800);
+        canvas.height = Math.max(1, img.naturalHeight || img.height || 600);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          reject(new Error('Canvas is not available.'));
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        canvasToBlob(canvas, 'image/png')
+          .then(async (pngBlob) => {
+            URL.revokeObjectURL(url);
+            resolve(new Uint8Array(await pngBlob.arrayBuffer()));
+          })
+          .catch((err) => {
+            URL.revokeObjectURL(url);
+            reject(err);
+          });
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('The image format could not be decoded.'));
+    };
+    img.src = url;
+  });
 }

@@ -1,8 +1,15 @@
 import { Injectable } from '@angular/core';
 import { PDFDocument, degrees, rgb, StandardFonts, BlendMode as PdfBlendMode } from 'pdf-lib';
-import { PdfAnnotation, ImageAnnotation } from '../../models/pdf.models';
+import {
+  PdfAnnotation,
+  ImageAnnotation,
+  ShapeAnnotation,
+  CommentAnnotation,
+  IconStyleType,
+} from '../../models/pdf.models';
 import { generateShapeSvgPath } from '../../utilities/shape-paths.util';
-import { ALL_SHAPE_DEFINITIONS, getIconBoxStyles, getIconGlyphStyles } from '../../constants/shapes';
+import { ALL_SHAPE_DEFINITIONS } from '../../constants/shapes';
+import { hexToRgba } from '../../utilities/color.util';
 import { DetailedExportOptions, ExportProgressUpdate, parsePageRange } from '../../models/export.models';
 import { InvalidPdfError, PdfExportError } from '../../errors/pdf-errors';
 
@@ -92,17 +99,11 @@ function buildPageSvg(
   for (const a of annotations) {
     if (a.type === 'shape') {
       if (a.renderMode === 'icon') {
-        const iconDef = ALL_SHAPE_DEFINITIONS.find((s) => s.id === a.kind);
-        const iconClass = iconDef ? iconDef.icon : 'fa-solid fa-shapes';
-        const fontSize = Math.max(10, Math.min(a.rect.width, a.rect.height) * 0.72);
-        const transform = a.rotation
-          ? `transform="rotate(${a.rotation}, ${a.rect.x + a.rect.width / 2}, ${a.rect.y + a.rect.height / 2})"`
-          : '';
-        const boxStyles = getIconBoxStyles(a.iconStyle || 'outlined', a.strokeColor, a.fillColor, a.strokeWidth);
-        const glyphStyles = getIconGlyphStyles(a.iconStyle || 'outlined', a.strokeColor, fontSize);
-        const boxCss = Object.entries(boxStyles).map(([k, v]) => `${k}:${v}`).join(';');
-        const glyphCss = Object.entries(glyphStyles).map(([k, v]) => `${k}:${v}`).join(';');
-        svgContent += `<g ${transform}><foreignObject x="${a.rect.x}" y="${a.rect.y}" width="${a.rect.width}" height="${a.rect.height}" opacity="${a.opacity ?? 1}"><div xmlns="http://www.w3.org/1999/xhtml" style="${boxCss}"><i class="${iconClass}" style="${glyphCss}"></i></div></foreignObject></g>`;
+        // Icon annotations are painted separately onto the overlay canvas.
+        // SVG <foreignObject> + FontAwesome HTML is not rasterized reliably
+        // when an SVG is loaded through an <img>, so it is intentionally
+        // skipped here.
+        continue;
       } else {
         const isLine = a.kind === 'line';
         const pathD = generateShapeSvgPath(a.kind, Math.max(1, a.rect.width), Math.max(1, a.rect.height));
@@ -172,12 +173,293 @@ function buildPageSvg(
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${baseW}" height="${baseH}" viewBox="0 0 ${baseW} ${baseH}">${svgContent}</svg>`;
 }
 
+interface FontAwesomeGlyphInfo {
+  readonly glyph: string;
+  readonly fontFamily: string;
+  readonly fontWeight: string;
+}
+
+const glyphCache = new Map<string, FontAwesomeGlyphInfo | null>();
+
+function decodeCssEscapes(value: string): string {
+  return value
+    .replace(/\\([0-9a-fA-F]{1,6})\s?/g, (_match, hex: string) => {
+      try {
+        return String.fromCodePoint(parseInt(hex, 16));
+      } catch {
+        return '';
+      }
+    })
+    .replace(/\\(.)/g, '$1');
+}
+
+function resolveFontAwesomeGlyph(
+  iconClass: string,
+): FontAwesomeGlyphInfo | null {
+  if (typeof document === 'undefined') return null;
+  if (glyphCache.has(iconClass)) {
+    return glyphCache.get(iconClass) ?? null;
+  }
+
+  let result: FontAwesomeGlyphInfo | null = null;
+  try {
+    const el = document.createElement('i');
+    el.className = iconClass;
+    el.style.position = 'fixed';
+    el.style.left = '-10000px';
+    el.style.top = '0';
+    el.style.fontSize = '24px';
+    el.style.lineHeight = '1';
+    document.body.appendChild(el);
+
+    const pseudo = getComputedStyle(el, '::before');
+    const rawContent = pseudo.content;
+    const fontFamily = pseudo.fontFamily || '"Font Awesome 7 Free"';
+    const fontWeight = pseudo.fontWeight || '900';
+    el.remove();
+
+    if (rawContent && rawContent !== 'none') {
+      const stripped = rawContent.replace(/^['"]/, '').replace(/['"]$/, '');
+      const glyph = decodeCssEscapes(stripped);
+      if (glyph) {
+        result = { glyph, fontFamily, fontWeight };
+      }
+    }
+  } catch {
+    result = null;
+  }
+
+  if (result) {
+    glyphCache.set(iconClass, result);
+  }
+  return result;
+}
+
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): void {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawIconAnnotation(
+  ctx: CanvasRenderingContext2D,
+  annotation: ShapeAnnotation,
+): void {
+  const { x, y, width, height } = annotation.rect;
+  const style: IconStyleType = annotation.iconStyle || 'outlined';
+  const strokeColor = annotation.strokeColor || '#2563eb';
+  const fillColor = annotation.fillColor || 'transparent';
+  const radius = Math.min(12, width / 6, height / 6);
+
+  ctx.save();
+  ctx.globalAlpha = annotation.opacity ?? 1;
+
+  if (annotation.rotation) {
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    ctx.translate(cx, cy);
+    ctx.rotate((annotation.rotation * Math.PI) / 180);
+    ctx.translate(-cx, -cy);
+  }
+
+  roundRectPath(ctx, x, y, width, height, radius);
+
+  if (style === 'filled') {
+    ctx.fillStyle = strokeColor;
+    ctx.fill();
+  } else if (style === 'filled-outline') {
+    ctx.fillStyle =
+      fillColor && fillColor !== 'transparent'
+        ? fillColor
+        : hexToRgba(strokeColor, 0.16);
+    ctx.fill();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = Math.max(1, annotation.strokeWidth || 2);
+    ctx.stroke();
+  } else if (style === 'duotone') {
+    ctx.fillStyle = hexToRgba(strokeColor, 0.16);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(strokeColor, 0.38);
+    ctx.lineWidth = Math.max(1, (annotation.strokeWidth || 2) * 0.75);
+    ctx.stroke();
+  } else if (style === '3d') {
+    const gradient = ctx.createLinearGradient(x, y, x + width, y + height);
+    gradient.addColorStop(0, hexToRgba(strokeColor, 1));
+    gradient.addColorStop(1, hexToRgba(strokeColor, 0.55));
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(strokeColor, 0.9);
+    ctx.lineWidth = Math.max(1, annotation.strokeWidth || 2);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = 'transparent';
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = Math.max(1, annotation.strokeWidth || 2);
+    ctx.stroke();
+  }
+
+  const iconDefinition = ALL_SHAPE_DEFINITIONS.find(
+    (definition) => definition.id === annotation.kind,
+  );
+  const glyphInfo = resolveFontAwesomeGlyph(
+    iconDefinition?.icon || 'fa-solid fa-shapes',
+  );
+  const fontWeight = glyphInfo?.fontWeight || '900';
+  const fontFamily = glyphInfo?.fontFamily || 'sans-serif';
+  const fontSize = Math.max(
+    10,
+    Math.min(width, height) * (style === 'filled' || style === '3d' ? 0.62 : 0.72),
+  );
+
+  ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle =
+    style === 'filled' || style === '3d' ? '#ffffff' : strokeColor;
+
+  const centerX = x + width / 2;
+  const centerY = y + height / 2;
+  if (glyphInfo?.glyph) {
+    ctx.fillText(glyphInfo.glyph, centerX, centerY);
+  } else {
+    // Visible fallback so an unsupported FontAwesome glyph never exports
+    // as an empty box.
+    const label = iconDefinition?.label || 'Icon';
+    ctx.font = `700 ${fontSize}px sans-serif`;
+    ctx.fillText(label.charAt(0).toUpperCase(), centerX, centerY);
+  }
+
+  ctx.restore();
+}
+
+function drawCommentAnnotation(
+  ctx: CanvasRenderingContext2D,
+  annotation: CommentAnnotation,
+): void {
+  const { x, y, width, height } = annotation.rect;
+  const radius = Math.min(10, width / 6, height / 6);
+  const padding = Math.max(6, Math.min(12, width * 0.06));
+  const bodyFontSize = Math.max(9, Math.min(14, Math.min(width, height) * 0.11));
+  const authorFontSize = Math.max(8, bodyFontSize - 2);
+
+  ctx.save();
+  ctx.globalAlpha = annotation.opacity ?? 1;
+
+  if (annotation.rotation) {
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    ctx.translate(cx, cy);
+    ctx.rotate((annotation.rotation * Math.PI) / 180);
+    ctx.translate(-cx, -cy);
+  }
+
+  roundRectPath(ctx, x, y, width, height, radius);
+  ctx.fillStyle = '#fef3c7';
+  ctx.fill();
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Small folded corner gives comment markers a recognisable sticky-note look.
+  const fold = Math.min(16, width * 0.16, height * 0.16);
+  ctx.beginPath();
+  ctx.moveTo(x + width - fold, y);
+  ctx.lineTo(x + width, y + fold);
+  ctx.lineTo(x + width - fold, y + fold);
+  ctx.closePath();
+  ctx.fillStyle = '#fde68a';
+  ctx.fill();
+
+  let cursorY = y + padding + authorFontSize;
+  if (annotation.author?.trim()) {
+    ctx.font = `700 ${authorFontSize}px sans-serif`;
+    ctx.fillStyle = '#92400e';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(
+      annotation.author.trim(),
+      x + padding,
+      y + padding,
+      width - padding * 2,
+    );
+    cursorY += authorFontSize + 3;
+  }
+
+  ctx.font = `${bodyFontSize}px sans-serif`;
+  ctx.fillStyle = '#78350f';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  const maxWidth = Math.max(1, width - padding * 2);
+  const maxY = y + height - padding;
+  const words = (annotation.text || '').split(/\s+/).filter(Boolean);
+  let line = '';
+
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth || !line) {
+      line = candidate;
+      continue;
+    }
+    if (cursorY + bodyFontSize > maxY) {
+      break;
+    }
+    ctx.fillText(line, x + padding, cursorY, maxWidth);
+    cursorY += bodyFontSize * 1.25;
+    line = word;
+  }
+
+  if (line && cursorY + bodyFontSize <= maxY) {
+    ctx.fillText(line, x + padding, cursorY, maxWidth);
+  }
+
+  ctx.restore();
+}
+
 async function renderSvgOverlayToPng(
   svgString: string,
   width: number,
   height: number,
+  iconAnnotations: readonly ShapeAnnotation[] = [],
+  commentAnnotations: readonly CommentAnnotation[] = [],
 ): Promise<Uint8Array | null> {
   if (typeof document === 'undefined') return null;
+
+  try {
+    await document.fonts?.ready;
+    for (const icon of iconAnnotations) {
+      const definition = ALL_SHAPE_DEFINITIONS.find(
+        (candidate) => candidate.id === icon.kind,
+      );
+      const info = resolveFontAwesomeGlyph(
+        definition?.icon || 'fa-solid fa-shapes',
+      );
+      if (info) {
+        await document.fonts.load(
+          `${info.fontWeight} 24px ${info.fontFamily}`,
+        );
+      }
+    }
+  } catch {
+    // Font loading failures fall back to the canvas default font.
+  }
+
   return new Promise((resolve) => {
     try {
       const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
@@ -197,6 +479,12 @@ async function renderSvgOverlayToPng(
           }
           ctx.scale(scale, scale);
           ctx.drawImage(img, 0, 0, width, height);
+          for (const comment of commentAnnotations) {
+            drawCommentAnnotation(ctx, comment);
+          }
+          for (const icon of iconAnnotations) {
+            drawIconAnnotation(ctx, icon);
+          }
           URL.revokeObjectURL(url);
           canvas.toBlob((b) => {
             if (!b) {
@@ -331,21 +619,39 @@ export class PdfExportService {
                 const scaleX = pageWidth / baseW;
                 const scaleY = pageHeight / baseH;
 
-                // Render vector overlay
+                // Render vector overlay (icons are painted separately because
+                // SVG foreignObject + webfont HTML does not rasterize reliably).
+                const iconAnns = filteredAnns.filter(
+                  (a): a is ShapeAnnotation =>
+                    a.type === 'shape' && a.renderMode === 'icon',
+                );
+                const commentAnns = filteredAnns.filter(
+                  (a): a is CommentAnnotation => a.type === 'comment',
+                );
                 const vectorAnns = filteredAnns.filter(
                   (a) =>
-                    a.type === 'shape' ||
                     a.type === 'drawing' ||
                     a.type === 'text' ||
                     a.type === 'highlight' ||
                     a.type === 'underline' ||
-                    a.type === 'strikethrough',
+                    a.type === 'strikethrough' ||
+                    (a.type === 'shape' && a.renderMode !== 'icon'),
                 );
 
-                if (vectorAnns.length > 0) {
+                if (
+                  vectorAnns.length > 0 ||
+                  iconAnns.length > 0 ||
+                  commentAnns.length > 0
+                ) {
                   try {
                     const svg = buildPageSvg(vectorAnns, baseW, baseH);
-                    const pngBytes = await renderSvgOverlayToPng(svg, baseW, baseH);
+                    const pngBytes = await renderSvgOverlayToPng(
+                      svg,
+                      baseW,
+                      baseH,
+                      iconAnns,
+                      commentAnns,
+                    );
                     if (pngBytes) {
                       const overlayImg = await out.embedPng(pngBytes);
                       copiedPage.drawImage(overlayImg, {

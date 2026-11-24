@@ -47,7 +47,14 @@
           </div>
         </div>
       } @else {
-        <app-file-dropzone [multiple]="false" accept="image/*" label="Upload a signature image" (filesLoaded)="onUploadLoadedFiles($event)" />
+        <app-file-dropzone
+          [multiple]="false"
+          accept="image/*"
+          fileKind="image"
+          [guardUnsaved]="false"
+          label="Upload a signature image"
+          (filesLoaded)="onUploadLoadedFiles($event)"
+        />
       }
 
       <div class="tool-page__footer">

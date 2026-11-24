@@ -47,6 +47,7 @@ import {
 import { LoadedFile, StoredEditorState } from '../../core/models/file.models';
 import { FileDropzoneComponent } from '../../shared/components/dropzone/file-dropzone.component';
 import { SignatureModalComponent, SignatureResult } from '../../shared/components/signature-modal/signature-modal.component';
+import { SignatureHandoffService } from '../../core/services/signature-handoff.service';
 import { StampModalComponent, StampResult } from '../../shared/components/stamp-modal/stamp-modal.component';
 import { ExportModalComponent } from '../../shared/components/export-modal/export-modal.component';
 import { DetailedExportOptions, ExportProgressUpdate, sanitizePdfFilename } from '../../core/models/export.models';
@@ -313,6 +314,7 @@ export class EditorComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly storage = inject(DocumentStorageService);
   private readonly recentFiles = inject(RecentFilesService);
+  private readonly signatureHandoff = inject(SignatureHandoffService);
   private readonly seo = inject(SeoService);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly pagesStore = inject(EditorPagesService);
@@ -2607,6 +2609,59 @@ export class EditorComponent implements OnDestroy {
     this.state.setTool('select');
     this.state.selectAnnotation(ann.id);
     this.toasts.success('Signature placed on page.');
+  }
+
+  private consumePendingSignature(): void {
+    const pending = this.signatureHandoff.peek();
+    if (!pending) {
+      return;
+    }
+
+    const pageId = this.pagesStore.currentId();
+    if (!pageId) {
+      // Keep the handoff pending until a document is open.
+      return;
+    }
+
+    const pageIndex = this.pagesStore.currentIndex();
+    const pageSize = this.baseSizes().get(pageIndex) || {
+      width: 595,
+      height: 842,
+    };
+
+    const maxWidth = Math.max(80, pageSize.width * 0.5);
+    const maxHeight = Math.max(40, pageSize.height * 0.25);
+    const scale = Math.min(
+      1,
+      maxWidth / Math.max(1, pending.width),
+      maxHeight / Math.max(1, pending.height),
+    );
+    const width = Math.max(40, Math.round(pending.width * scale));
+    const height = Math.max(20, Math.round(pending.height * scale));
+
+    const ann: SignatureAnnotation = {
+      id: crypto.randomUUID(),
+      type: 'signature',
+      pageIndex,
+      rect: {
+        x: Math.max(20, Math.round((pageSize.width - width) / 2)),
+        y: Math.max(40, Math.round((pageSize.height - height) / 2)),
+        width,
+        height,
+      },
+      rotation: 0,
+      opacity: 1,
+      createdAt: Date.now(),
+      dataUrl: pending.dataUrl,
+      naturalWidth: pending.width,
+      naturalHeight: pending.height,
+    };
+
+    this.signatureHandoff.take();
+    this.state.addAnnotation(pageId, ann);
+    this.state.setTool('select');
+    this.state.selectAnnotation(ann.id);
+    this.toasts.success('Signature placed. Drag to position it on the page.');
   }
 
   onStampSelected(result: StampResult): void {
@@ -6455,6 +6510,8 @@ export class EditorComponent implements OnDestroy {
     if (initialPageId) {
       this.pagesStore.setCurrent(initialPageId);
     }
+
+    this.consumePendingSignature();
 
     setTimeout(() => {
       const stage = this.stageRef()?.nativeElement;

@@ -161,45 +161,62 @@ const api: PdfWorkerApi = {
       throw new Error('Empty PDF source bytes.');
     }
 
+    let qpdf: any;
     try {
-      const qpdf = await getQpdf();
-      if (qpdf && qpdf.FS) {
-        const inName = `unprot_${Date.now()}.pdf`;
-        const outName = `prot_${Date.now()}.pdf`;
-        qpdf.FS.writeFile(inName, sourceBytes);
-
-        const opw = ownerPassword || userPassword;
-        const args = [
-          '--encrypt',
-          userPassword,
-          opw,
-          '256',
-        ];
-
-        if (permissions) {
-          if (!permissions.print) args.push('--print=none');
-          if (!permissions.copy) args.push('--extract=n');
-          if (!permissions.modify) args.push('--modify=none');
-        }
-
-        args.push('--', inName, outName);
-
-        const code = qpdf.callMain(args);
-        if (code === 0 || code === 3) {
-          const result = qpdf.FS.readFile(outName);
-          try {
-            qpdf.FS.unlink(inName);
-            qpdf.FS.unlink(outName);
-          } catch {}
-          return new Uint8Array(result);
-        }
-      }
+      qpdf = await getQpdf();
     } catch (err) {
-      console.warn('[PdfWorker] QPDF protect failed, fallback:', err);
+      console.warn('[PdfWorker] QPDF protect initialization failed:', err);
+      throw new Error(
+        'PDF encryption requires the QPDF WebAssembly engine, which could not be loaded.',
+      );
     }
 
-    // Fallback to error if WASM not present for AES encryption
-    throw new Error('PDF Encryption requires QPDF WebAssembly engine.');
+    if (!qpdf || !qpdf.FS) {
+      throw new Error(
+        'PDF encryption requires the QPDF WebAssembly engine, which is unavailable.',
+      );
+    }
+
+    const stamp = Date.now();
+    const inName = `unprot_${stamp}.pdf`;
+    const outName = `prot_${stamp}.pdf`;
+
+    try {
+      qpdf.FS.writeFile(inName, sourceBytes);
+
+      const opw = ownerPassword || userPassword;
+      const args = ['--encrypt', userPassword, opw, '256'];
+
+      if (permissions) {
+        if (!permissions.print) args.push('--print=none');
+        if (!permissions.copy) args.push('--extract=n');
+        if (!permissions.modify) args.push('--modify=none');
+      }
+
+      args.push('--', inName, outName);
+
+      const code = qpdf.callMain(args);
+      if (code === 0 || code === 3) {
+        const result = qpdf.FS.readFile(outName);
+        return new Uint8Array(result);
+      }
+
+      throw new Error(
+        `PDF encryption failed (qpdf exit code ${code}). Please check the password and permissions.`,
+      );
+    } catch (err) {
+      console.warn('[PdfWorker] QPDF protect failed:', err);
+      throw err instanceof Error
+        ? err
+        : new Error('PDF encryption failed.');
+    } finally {
+      try {
+        qpdf.FS.unlink(inName);
+      } catch {}
+      try {
+        qpdf.FS.unlink(outName);
+      } catch {}
+    }
   },
 
   async unlockPdf(sourceBytes: Uint8Array, password: string): Promise<Uint8Array> {
@@ -207,32 +224,52 @@ const api: PdfWorkerApi = {
       throw new Error('Empty PDF source bytes.');
     }
 
+    let qpdf: any;
     try {
-      const qpdf = await getQpdf();
-      if (qpdf && qpdf.FS) {
-        const inName = `locked_${Date.now()}.pdf`;
-        const outName = `unlocked_${Date.now()}.pdf`;
-        qpdf.FS.writeFile(inName, sourceBytes);
-
-        const args = [`--password=${password}`, '--decrypt', inName, outName];
-        const code = qpdf.callMain(args);
-        if (code === 0 || code === 3) {
-          const result = qpdf.FS.readFile(outName);
-          try {
-            qpdf.FS.unlink(inName);
-            qpdf.FS.unlink(outName);
-          } catch {}
-          return new Uint8Array(result);
-        }
-      }
+      qpdf = await getQpdf();
     } catch (err) {
-      console.warn('[PdfWorker] QPDF unlock failed:', err);
+      console.warn('[PdfWorker] QPDF unlock initialization failed:', err);
+      throw new Error(
+        'Unlock requires the QPDF WebAssembly engine, which could not be loaded.',
+      );
     }
 
-    // Fallback: try loading with pdf-lib ignoreEncryption
-    const doc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true });
-    const saved = await doc.save();
-    return new Uint8Array(saved);
+    if (!qpdf || !qpdf.FS) {
+      throw new Error(
+        'Unlock requires the QPDF WebAssembly engine, which is unavailable.',
+      );
+    }
+
+    const stamp = Date.now();
+    const inName = `locked_${stamp}.pdf`;
+    const outName = `unlocked_${stamp}.pdf`;
+
+    try {
+      qpdf.FS.writeFile(inName, sourceBytes);
+
+      const args = [`--password=${password}`, '--decrypt', inName, outName];
+      const code = qpdf.callMain(args);
+      if (code === 0 || code === 3) {
+        const result = qpdf.FS.readFile(outName);
+        return new Uint8Array(result);
+      }
+
+      throw new Error(
+        `Unlock failed (qpdf exit code ${code}). The password is incorrect or the encryption is unsupported.`,
+      );
+    } catch (err) {
+      console.warn('[PdfWorker] QPDF unlock failed:', err);
+      throw err instanceof Error
+        ? err
+        : new Error('Unlock failed. The password may be incorrect.');
+    } finally {
+      try {
+        qpdf.FS.unlink(inName);
+      } catch {}
+      try {
+        qpdf.FS.unlink(outName);
+      } catch {}
+    }
   },
 
   async validatePdf(bytes: Uint8Array): Promise<PdfValidationResult> {

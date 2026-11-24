@@ -1,5 +1,6 @@
 import {
   validatePdfFile,
+  validateImageFile,
   verifyPdfMagic,
   formatBytes,
   safeFileName,
@@ -46,6 +47,30 @@ describe('file.util', () => {
     it('rejects files over the size limit', () => {
       const big = makeFile('x', 'big.pdf', 'application/pdf', 600 * 1024 * 1024);
       expect(() => validatePdfFile(big)).toThrowError(FileValidationError);
+    });
+  });
+
+  describe('validateImageFile', () => {
+    it('accepts a png by mime type', () => {
+      const result = validateImageFile(makeFile('png', 'photo.png', 'image/png'));
+      expect(result.name).toBe('photo.png');
+    });
+
+    it('accepts a webp by extension when the browser omits the mime type', () => {
+      const result = validateImageFile(makeFile('webp', 'photo.webp', ''));
+      expect(result.name).toBe('photo.webp');
+    });
+
+    it('rejects a pdf passed to an image upload', () => {
+      expect(() =>
+        validateImageFile(makeFile('%PDF-', 'report.pdf')),
+      ).toThrowError(FileValidationError);
+    });
+
+    it('rejects an empty image', () => {
+      expect(() =>
+        validateImageFile(makeFile('', 'empty.png', 'image/png')),
+      ).toThrowError(FileValidationError);
     });
   });
 

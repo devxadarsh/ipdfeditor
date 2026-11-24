@@ -32,6 +32,7 @@
             <div class="pf-landing-dropzone">
               <app-file-dropzone
                 [multiple]="false"
+                [guardUnsaved]="false"
                 label="Choose or Drop a PDF File"
                 (filesLoaded)="onFileLoaded($event)"
               />

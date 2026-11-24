@@ -51,6 +51,7 @@
             <div class="pf-landing-dropzone">
               <app-file-dropzone
                 [multiple]="false"
+                [guardUnsaved]="false"
                 label="Tap to Choose or Drop PDF to Verify"
                 (filesLoaded)="onFileLoaded($event)"
               />
@@ -127,17 +128,26 @@
                 class="status-banner mb-4"
                 [class.status-banner--valid]="signatureResult()!.overallStatus === 'valid'"
                 [class.status-banner--tampered]="signatureResult()!.overallStatus === 'tampered'"
+                [class.status-banner--unsupported]="signatureResult()!.overallStatus === 'unsupported'"
               >
                 <div class="status-banner__icon">
                   @if (signatureResult()!.overallStatus === 'valid') {
                     <i class="fa-solid fa-shield-check fs-1 text-success"></i>
-                  } @else {
+                  } @else if (signatureResult()!.overallStatus === 'tampered') {
                     <i class="fa-solid fa-triangle-exclamation fs-1 text-danger"></i>
+                  } @else {
+                    <i class="fa-solid fa-circle-question fs-1 text-warning"></i>
                   }
                 </div>
                 <div class="status-banner__text">
                   <h3 class="mb-1">
-                    {{ signatureResult()!.overallStatus === 'valid' ? 'Authentic Document — Untampered' : 'Tamper Warning — Signature Invalid' }}
+                    @if (signatureResult()!.overallStatus === 'valid') {
+                      Signature Integrity Verified
+                    } @else if (signatureResult()!.overallStatus === 'tampered') {
+                      Tamper Warning — Signature Invalid
+                    } @else {
+                      Signature Found — Verification Unsupported
+                    }
                   </h3>
                   <p class="mb-0">{{ signatureResult()!.message }}</p>
                 </div>
@@ -159,10 +169,18 @@
                       </div>
                       <span
                         class="badge"
-                        [class.bg-success]="sig.isValid"
-                        [class.bg-danger]="!sig.isValid"
+                        [class.bg-success]="sig.integrity === 'valid'"
+                        [class.bg-danger]="sig.integrity === 'invalid'"
+                        [class.bg-warning]="sig.integrity === 'unsupported'"
+                        [class.text-dark]="sig.integrity === 'unsupported'"
                       >
-                        {{ sig.isValid ? 'Valid Signature' : 'Modified / Tampered' }}
+                        @if (sig.integrity === 'valid') {
+                          Integrity Verified
+                        } @else if (sig.integrity === 'invalid') {
+                          Modified / Tampered
+                        } @else {
+                          Unsupported / Unconfirmed
+                        }
                       </span>
                     </div>
 
@@ -179,9 +197,16 @@
                       @if (sig.digestAlgorithm) {
                         <div><strong>Digest Algorithm:</strong> {{ sig.digestAlgorithm }}</div>
                       }
-                      @if (sig.filter || sig.subFilter) {
-                        <div><strong>Algorithm / Format:</strong> {{ sig.filter }} / {{ sig.subFilter }}</div>
+                      @if (sig.signatureAlgorithm) {
+                        <div><strong>Signature Algorithm:</strong> {{ sig.signatureAlgorithm }}</div>
                       }
+                      @if (sig.filter || sig.subFilter) {
+                        <div><strong>Format:</strong> {{ sig.filter }} / {{ sig.subFilter }}</div>
+                      }
+                      <div class="text-muted">
+                        <i class="fa-solid fa-circle-info"></i>
+                        Certificate trust and revocation are not evaluated offline.
+                      </div>
                       @if (sig.hasSubsequentUpdates) {
                         <div class="text-warning">
                           <i class="fa-solid fa-info-circle"></i> Document contains incremental updates after this signature.
@@ -190,7 +215,9 @@
                     </div>
 
                     <div class="p-2 rounded bg-light border font-monospace small text-break">
-                      <span class="text-muted d-block small">Computed SHA-256 Digest:</span>
+                      <span class="text-muted d-block small">
+                        {{ sig.integrity === 'valid' ? 'Calculated' : 'Computed' }} SHA-256 Digest:
+                      </span>
                       <code>{{ sig.sha256Calculated }}</code>
                     </div>
                   </div>

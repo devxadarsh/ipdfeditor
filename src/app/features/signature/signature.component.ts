@@ -18,6 +18,10 @@ import { ToastService } from '../../core/services/toast.service';
 import { SeoService } from '../../core/services/seo/seo.service';
 import { SEO_CONFIGS } from '../../core/constants/seo-data';
 import { LoadedFile } from '../../core/models/file.models';
+import {
+  PendingSignature,
+  SignatureHandoffService,
+} from '../../core/services/signature-handoff.service';
 
 @Component({
   selector: 'app-signature',
@@ -38,6 +42,7 @@ export class SignatureComponent {
   private readonly downloads = inject(DownloadService);
   private readonly toasts = inject(ToastService);
   private readonly seo = inject(SeoService);
+  private readonly handoff = inject(SignatureHandoffService);
 
   readonly seoConfig = SEO_CONFIGS['signature'];
 
@@ -169,8 +174,41 @@ export class SignatureComponent {
     this.toasts.success('Signature downloaded as PNG.');
   }
 
-  openEditor(): void {
-    void this.router.navigate(['/editor']);
+  async openEditor(): Promise<void> {
+    const dataUrl =
+      this.tab() === 'type'
+        ? this.generateTypedSignatureUrl()
+        : this.dataUrl();
+
+    if (dataUrl) {
+      const dimensions = await this.getSignatureDimensions(dataUrl);
+      if (dimensions) {
+        const pending: PendingSignature = {
+          dataUrl,
+          width: dimensions.width,
+          height: dimensions.height,
+        };
+        this.handoff.set(pending);
+      }
+    }
+
+    await this.router.navigate(['/editor']);
+  }
+
+  private getSignatureDimensions(
+    dataUrl: string,
+  ): Promise<{ width: number; height: number } | null> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        resolve({
+          width: img.naturalWidth || img.width || 300,
+          height: img.naturalHeight || img.height || 120,
+        });
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
   }
 
   private generateTypedSignatureUrl(): string {

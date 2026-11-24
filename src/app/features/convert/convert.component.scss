@@ -1,3 +1,16 @@
+/* Offscreen pdf.js instance used for local rasterization/text extraction. */
+.convert-processing-host {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 800px;
+  height: 600px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
 /* ---- Convert Mode Segmented Tabs ---- */
 .convert-nav-tabs {
   display: flex;

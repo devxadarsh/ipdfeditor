@@ -799,7 +799,7 @@ export const SEO_CONFIGS: Record<string, PageSeoConfig> = {
   verify: {
     title: 'Verify PDF Digital Signature & Forensics Online | iPDFEditor',
     metaDescription:
-      'Verify digital signatures and inspect PDF document integrity locally in your browser. Check certificate validity, detect tampering, and extract isolated historical revisions.',
+      'Verify PDF signature integrity and inspect document revisions locally in your browser. Detect post-signing tampering and extract historical revisions. Certificate trust is not evaluated offline.',
     keywords:
       'verify pdf signature, check digital signature pdf, pdf forensics online, verify pdf tampering, inspect pdf revisions, pdf authenticity check',
     canonicalPath: '/security/verify',
@@ -810,7 +810,7 @@ export const SEO_CONFIGS: Record<string, PageSeoConfig> = {
     ],
     heading: 'Verify Digital Signatures & Document Forensics',
     subHeading:
-      'Inspect cryptographic certificate signatures, check for post-signing alterations, and extract historical incremental document revisions locally.',
+      'Inspect PKCS#7 signatures, verify the signed byte range and message digest, detect post-signing alterations, and extract historical incremental revisions locally. Certificate chain trust is not evaluated offline.',
     howToTitle: 'How to Verify a Signed PDF Document',
     steps: [
       {
@@ -822,7 +822,7 @@ export const SEO_CONFIGS: Record<string, PageSeoConfig> = {
       {
         stepNumber: 2,
         title: 'Cryptographic Audit',
-        description: 'iPDFEditor inspects the byte-range signature dictionary, certificates, signer name, and signing timestamp.',
+        description: 'iPDFEditor inspects the byte-range signature dictionary, PKCS#7 signed attributes, embedded signer certificate, and signing timestamp.',
         icon: 'fa-solid fa-magnifying-glass-chart',
       },
       {

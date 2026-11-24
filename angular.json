@@ -26,6 +26,7 @@
             "allowedCommonJsDependencies": [
               "pako",
               "@neslinesli93/qpdf-wasm",
+              "node-forge",
               "tesseract.js",
               "base64-js",
               "brotli"

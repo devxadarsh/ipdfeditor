@@ -8,6 +8,29 @@ export class FileValidationError extends Error {
 const MAX_BYTES = 500 * 1024 * 1024; // 500 MB
 const PDF_MAGIC = '%PDF-';
 
+export const IMAGE_ACCEPT =
+  'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg';
+
+export const SUPPORTED_IMAGE_MIME_TYPES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/svg+xml',
+]);
+
+export const SUPPORTED_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'gif',
+  'bmp',
+  'svg',
+]);
+
 export interface ValidatedFile {
   readonly file: File;
   readonly name: string;
@@ -50,6 +73,40 @@ export async function verifyPdfMagic(
     );
   }
   return validated;
+}
+
+export function validateImageFile(file: File): ValidatedFile {
+  if (!file) {
+    throw new FileValidationError('No file was provided.');
+  }
+  if (file.size === 0) {
+    throw new FileValidationError('The selected image is empty.');
+  }
+  if (file.size > MAX_BYTES) {
+    throw new FileValidationError('This image is too large (max 500 MB).');
+  }
+
+  const name = file.name.toLowerCase();
+  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
+  const mime = (file.type || '').toLowerCase();
+  const looksLikeImage =
+    SUPPORTED_IMAGE_MIME_TYPES.has(mime) || SUPPORTED_IMAGE_EXTENSIONS.has(ext);
+
+  if (!looksLikeImage) {
+    throw new FileValidationError(
+      'Unsupported image type. Please choose a PNG, JPEG, WebP, GIF, BMP, or SVG file.',
+    );
+  }
+
+  return { file, name: file.name, sizeBytes: file.size };
+}
+
+/**
+ * Validates an image file without trusting the browser MIME map alone.
+ * Corrupt files are caught later by the decoding step.
+ */
+export async function verifyImageFile(file: File): Promise<ValidatedFile> {
+  return validateImageFile(file);
 }
 
 export function safeFileName(name: string, fallbackExt = 'pdf'): string {

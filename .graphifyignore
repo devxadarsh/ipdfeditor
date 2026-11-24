@@ -1,0 +1,10 @@
+# Vendored pdf.js worker copied into public/. It is not project source and
+# would otherwise dominate the graph with thousands of upstream internals.
+public/pdf.worker.min.mjs
+
+# Generated and dependency directories.
+node_modules/
+dist/
+.angular/
+graphify-out/
+coverage/
