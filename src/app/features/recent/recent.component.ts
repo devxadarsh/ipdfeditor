@@ -163,7 +163,7 @@ export class RecentComponent implements OnInit {
         editorState: recentDoc.editorState,
       };
       this.files.setCurrent([loaded]);
-      void this.router.navigate(['/editor']);
+      void this.router.navigate(['/edit-pdf']);
       return;
     }
 
@@ -181,7 +181,7 @@ export class RecentComponent implements OnInit {
         editorState: lastDoc.editorState,
       };
       this.files.setCurrent([loaded]);
-      void this.router.navigate(['/editor']);
+      void this.router.navigate(['/edit-pdf']);
       return;
     }
 

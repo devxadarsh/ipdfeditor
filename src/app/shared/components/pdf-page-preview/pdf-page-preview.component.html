@@ -1,0 +1,104 @@
+<app-pdf-render-host
+  [src]="docUrl()"
+  (pagesLoaded)="onPagesLoaded($event)"
+  (loadFailed)="onPreviewLoadFailed()"
+></app-pdf-render-host>
+
+@if (showPreview()) {
+  <aside class="pf-page-preview-card" [attr.aria-label]="title()">
+    <div class="pf-page-preview-toolbar">
+      <div class="pf-page-preview-heading">
+        <span class="pf-page-preview-title">
+          <i class="fa-solid fa-eye"></i>
+          {{ title() }}
+        </span>
+        @if (totalPages() > 0) {
+          @if (included()) {
+            <span class="pf-page-preview-pill pf-page-preview-pill--included">
+              {{ includedLabel() }}
+            </span>
+          } @else {
+            <span class="pf-page-preview-pill pf-page-preview-pill--excluded">
+              {{ excludedLabel() }}
+            </span>
+          }
+        }
+      </div>
+
+      <div class="pf-tool-seg pf-page-preview-pager">
+        <button
+          type="button"
+          (click)="previousPage()"
+          [disabled]="!ready() || currentPage() <= 1 || loading()"
+          aria-label="Previous preview page"
+          title="Previous page"
+        >
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <span class="pf-page-preview-counter">
+          Page {{ currentPage() }} / {{ totalPages() || 1 }}
+        </span>
+        <button
+          type="button"
+          (click)="nextPage()"
+          [disabled]="!ready() || currentPage() >= totalPages() || loading()"
+          aria-label="Next preview page"
+          title="Next page"
+        >
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="pf-page-preview-stage" [class.is-busy]="loading()">
+      @if (error()) {
+        <div class="pf-page-preview-status">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>{{ error() }}</span>
+        </div>
+      } @else if (!ready()) {
+        <div class="pf-page-preview-status">
+          <i class="fa-solid fa-circle-notch fa-spin"></i>
+          <span>Preparing page preview…</span>
+        </div>
+      } @else {
+        <canvas
+          #previewCanvas
+          class="pf-page-preview-canvas"
+          [class.pf-page-preview-canvas--interactive]="interactive()"
+          [attr.aria-label]="title() + ' canvas'"
+          (click)="onCanvasClick($event)"
+        ></canvas>
+        @if (loading()) {
+          <div class="pf-page-preview-spinner" aria-hidden="true">
+            <i class="fa-solid fa-circle-notch fa-spin"></i>
+          </div>
+        }
+      }
+    </div>
+
+    @if (extraHint()) {
+      <p class="pf-page-preview-hint">
+        <i class="fa-solid fa-circle-info"></i>
+        <span>{{ extraHint() }}</span>
+      </p>
+    } @else if (!included() && firstMatchingPage(); as firstPage) {
+      <div class="pf-page-preview-hint pf-page-preview-hint--action">
+        <span>{{ excludedHint() || ('Page ' + currentPage() + ' is excluded from this operation.') }}</span>
+        <button type="button" class="pf-btn pf-btn--ghost pf-btn--sm" (click)="jumpToPage(firstPage)">
+          Jump to page {{ firstPage }}
+        </button>
+      </div>
+    } @else if (emptyRangeWarning()) {
+      <p class="pf-page-preview-hint">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span>{{ emptyRangeWarning() }}</span>
+      </p>
+    } @else if (statusText()) {
+      <p class="pf-page-preview-hint">
+        <i class="fa-solid fa-ruler-combined"></i>
+        <span>{{ statusText() }}</span>
+      </p>
+    }
+  </aside>
+}

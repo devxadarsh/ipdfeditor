@@ -60,7 +60,7 @@ export class HelpComponent {
       title: 'Full PDF Editor & Studio',
       description: 'Draw, annotate, highlight, redact, stamp, and sign PDFs directly in your canvas.',
       icon: 'fa-solid fa-pen-nib',
-      route: '/editor',
+      route: '/edit-pdf',
       categoryClass: 'edit',
       actionLabel: 'Open PDF Studio',
       points: [
@@ -74,7 +74,7 @@ export class HelpComponent {
       title: 'Merge & Split Documents',
       description: 'Rearrange, combine, and dissect large documents with drag-and-drop ease.',
       icon: 'fa-solid fa-object-group',
-      route: '/merge',
+      route: '/merge-pdf',
       categoryClass: 'organize',
       actionLabel: 'Explore Organize Suite',
       points: [
@@ -102,7 +102,7 @@ export class HelpComponent {
       title: 'Security, Encryption & Sign',
       description: 'Fortify PDFs with passwords or inspect cryptographic signature validity.',
       icon: 'fa-solid fa-file-shield',
-      route: '/security/protect',
+      route: '/protect-pdf',
       categoryClass: 'security',
       actionLabel: 'Open Security Suite',
       points: [

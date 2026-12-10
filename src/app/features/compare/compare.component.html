@@ -1,0 +1,149 @@
+<section class="tool-page">
+  <div class="pf-container">
+    <app-breadcrumbs [items]="config.breadcrumbs"></app-breadcrumbs>
+
+    <header class="tool-header">
+      <div class="tool-header__title-row">
+        <h1 class="tool-header__title">{{ config.heading }}</h1>
+        <span class="tool-cat-pill tool-cat-pill--security">
+          <i class="fa-solid fa-code-compare"></i>
+          <span>PDF Security</span>
+        </span>
+      </div>
+      <p class="tool-header__subtitle">{{ config.subHeading }}</p>
+    </header>
+
+    <app-pdf-render-host [src]="hostSrc()" (pagesLoaded)="onPagesLoaded()"></app-pdf-render-host>
+
+    @if (!fileA() || !fileB()) {
+      <div class="compare-loader">
+        <div class="compare-loader__slot">
+          <h2><i class="fa-solid fa-file-pdf"></i> Original PDF</h2>
+          <p>Load the earlier version of the document.</p>
+          @if (fileA()) {
+            <div class="pf-tool-success">
+              <i class="fa-solid fa-circle-check"></i>
+              <span>{{ fileA()!.name }}</span>
+            </div>
+          } @else {
+            <app-file-dropzone
+              [multiple]="false"
+              [guardUnsaved]="false"
+              label="Choose or drop the original PDF"
+              (filesLoaded)="onFileA($event)"
+            ></app-file-dropzone>
+          }
+        </div>
+
+        <div class="compare-loader__slot">
+          <h2><i class="fa-solid fa-file-pdf"></i> Revised PDF</h2>
+          <p>Load the newer version you want to compare.</p>
+          @if (fileB()) {
+            <div class="pf-tool-success">
+              <i class="fa-solid fa-circle-check"></i>
+              <span>{{ fileB()!.name }}</span>
+            </div>
+          } @else {
+            <app-file-dropzone
+              [multiple]="false"
+              [guardUnsaved]="false"
+              label="Choose or drop the revised PDF"
+              (filesLoaded)="onFileB($event)"
+            ></app-file-dropzone>
+          }
+        </div>
+      </div>
+    } @else if (preparing()) {
+      <div class="pf-tool-form">
+        <div class="pf-tool-note">
+          <i class="fa-solid fa-circle-notch fa-spin"></i>
+          <span>Rendering both documents for comparison…</span>
+        </div>
+      </div>
+    } @else if (prepared()) {
+      <div class="compare-toolbar">
+        <div class="pf-tool-seg">
+          <button type="button" (click)="previousPage()" [disabled]="page() <= 1" aria-label="Previous page" title="Previous page">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <span class="compare-page-label">Page {{ page() }} / {{ pageCount() }}</span>
+          <button type="button" (click)="nextPage()" [disabled]="page() >= pageCount()" aria-label="Next page" title="Next page">
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
+        <div class="pf-tool-actions">
+          <button type="button" class="pf-btn pf-btn--ghost pf-btn--sm" (click)="toggleVisualDiff()">
+            <i class="fa-solid fa-eye"></i>
+            <span>{{ showVisualDiff() ? 'Hide visual diff' : 'Visual diff' }}</span>
+          </button>
+          <button type="button" class="pf-btn pf-btn--ghost pf-btn--sm" (click)="reset()">
+            <i class="fa-solid fa-arrow-rotate-left"></i>
+            <span>Change files</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="compare-summary">
+        <span class="diff-pill diff-pill--add">+{{ stats().added }} added words</span>
+        <span class="diff-pill diff-pill--remove">-{{ stats().removed }} removed words</span>
+        <span class="diff-pill">{{ stats().unchanged }} unchanged</span>
+        <span class="compare-source">A: {{ fileA()!.name }} · B: {{ fileB()!.name }}</span>
+      </div>
+
+      <div class="compare-grid" [class.compare-grid--visual]="showVisualDiff()">
+        <article class="compare-pane">
+          <header>Original</header>
+          @if (currentImageA(); as image) {
+            <img [src]="image" alt="Original page preview" />
+          } @else {
+            <div class="compare-empty">No page at this position</div>
+          }
+        </article>
+
+        <article class="compare-pane">
+          <header>Revised</header>
+          @if (currentImageB(); as image) {
+            <img [src]="image" alt="Revised page preview" />
+          } @else {
+            <div class="compare-empty">No page at this position</div>
+          }
+        </article>
+
+        @if (showVisualDiff() && visualDiffUrl()) {
+          <article class="compare-pane compare-pane--diff">
+            <header>Visual difference</header>
+            <img [src]="visualDiffUrl()!" alt="Visual difference preview" />
+          </article>
+        }
+      </div>
+
+      <div class="compare-text-diff">
+        <h3>Text changes on this page</h3>
+        @if (diff().length) {
+          <p class="diff-text">
+            @for (segment of diff(); track $index) {
+              <span
+                [class.diff-add]="segment.kind === 'add'"
+                [class.diff-remove]="segment.kind === 'remove'"
+                [class.diff-same]="segment.kind === 'same'"
+              >{{ segment.text }}</span>
+            }
+          </p>
+        } @else {
+          <p class="pf-tool-note">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>No text differences detected on this page.</span>
+          </p>
+        }
+      </div>
+    }
+
+    <p class="tool-page__privacy text-center">
+      <i class="fa-solid fa-lock"></i>
+      Both documents are rendered and compared locally. Nothing is uploaded.
+    </p>
+
+    <app-tool-seo-content [config]="config"></app-tool-seo-content>
+  </div>
+</section>

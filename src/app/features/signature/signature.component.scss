@@ -12,7 +12,7 @@
   display: inline-flex;
   gap: 0.25rem;
   padding: 0.25rem;
-  background: var(--pf-surface-2);
+  background: var(--pf-surface-container);
   border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius);
   margin-bottom: 1.25rem;
@@ -32,19 +32,19 @@
 }
 
 .sig-tab:hover {
-  color: var(--pf-text);
+  color: var(--pf-on-surface);
 }
 
 .sig-tab--active {
-  background: var(--pf-surface);
+  background: var(--pf-card-bg);
   color: var(--pf-primary);
-  box-shadow: var(--pf-shadow-sm);
+  box-shadow: var(--pf-shadow-1);
 }
 
 .sig-pad {
   border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius);
-  background: var(--pf-surface);
+  background: var(--pf-card-bg);
   overflow: hidden;
 }
 
@@ -52,7 +52,7 @@
   display: block;
   width: 100%;
   height: 220px;
-  background: var(--pf-surface);
+  background: #ffffff;
   touch-action: none;
   cursor: crosshair;
 }
@@ -62,7 +62,7 @@
   justify-content: flex-end;
   padding: 0.75rem;
   border-top: 1px solid var(--pf-border);
-  background: var(--pf-surface-2);
+  background: var(--pf-surface-container);
 }
 
 .sig-type {
@@ -82,10 +82,10 @@
   padding: 0 1.25rem;
   border: 1px dashed var(--pf-border);
   border-radius: var(--pf-radius);
-  background: var(--pf-surface-2);
+  background: #ffffff;
   font-size: 2.75rem;
   line-height: 1.1;
-  color: var(--pf-ink);
+  color: #0f172a;
 }
 
 .sig-font--cursive {
@@ -110,7 +110,7 @@
 .sig-font-btn {
   appearance: none;
   border: 1px solid var(--pf-border);
-  background: var(--pf-surface);
+  background: var(--pf-card-bg);
   color: var(--pf-text-muted);
   font: inherit;
   font-weight: 600;
@@ -122,11 +122,11 @@
 
 .sig-font-btn:hover {
   border-color: var(--pf-primary);
-  color: var(--pf-text);
+  color: var(--pf-on-surface);
 }
 
 .sig-font-btn--active {
   border-color: var(--pf-primary);
   color: var(--pf-primary);
-  background: var(--pf-primary-soft);
+  background: color-mix(in srgb, var(--pf-primary) 12%, transparent);
 }

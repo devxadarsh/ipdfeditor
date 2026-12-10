@@ -1,7 +1,7 @@
 .pf-seo-article {
   margin-top: 3.5rem;
   padding-top: 2.5rem;
-  border-top: 1px solid var(--pf-border-subtle, rgba(255, 255, 255, 0.08));
+  border-top: 1px solid var(--pf-border-subtle);
 }
 
 .pf-seo-section {
@@ -17,7 +17,7 @@
     font-size: 1.75rem;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: var(--pf-text-primary, #0f172a);
+    color: var(--pf-on-surface);
     margin: 0.5rem 0 0.5rem;
   }
 
@@ -40,8 +40,8 @@
   flex-direction: column;
   height: 100%;
   border-radius: 1rem;
-  border: 1px solid var(--pf-border-color, rgba(255, 255, 255, 0.08));
-  background: var(--pf-card-bg, #ffffff);
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-card-bg);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 
   &:hover {
@@ -77,14 +77,14 @@
   &__title {
     font-size: 1.125rem;
     font-weight: 600;
-    color: var(--pf-text-primary, #0f172a);
+    color: var(--pf-on-surface);
     margin: 0 0 0.5rem;
   }
 
   &__desc {
     font-size: 0.875rem;
     line-height: 1.55;
-    color: var(--pf-text-secondary, #64748b);
+    color: var(--pf-on-surface-variant);
     margin: 0;
   }
 }
@@ -102,8 +102,8 @@
   gap: 1.25rem;
   align-items: flex-start;
   border-radius: 1rem;
-  border: 1px solid var(--pf-border-color, rgba(255, 255, 255, 0.08));
-  background: var(--pf-card-bg, #ffffff);
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-card-bg);
 
   &__icon {
     font-size: 1.5rem;
@@ -115,14 +115,14 @@
   &__title {
     font-size: 1.0625rem;
     font-weight: 600;
-    color: var(--pf-text-primary, #0f172a);
+    color: var(--pf-on-surface);
     margin: 0 0 0.375rem;
   }
 
   &__desc {
     font-size: 0.875rem;
     line-height: 1.5;
-    color: var(--pf-text-secondary, #64748b);
+    color: var(--pf-on-surface-variant);
     margin: 0;
   }
 }
@@ -138,8 +138,8 @@
 
 .pf-faq-item {
   border-radius: 0.875rem;
-  border: 1px solid var(--pf-border-color, rgba(255, 255, 255, 0.08));
-  background: var(--pf-card-bg, #ffffff);
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-card-bg);
   overflow: hidden;
   transition: border-color 0.2s ease;
 
@@ -181,13 +181,13 @@
   &__question {
     font-size: 1rem;
     font-weight: 600;
-    color: var(--pf-text-primary, #0f172a);
+    color: var(--pf-on-surface);
     margin: 0;
   }
 
   &__chevron {
     font-size: 0.8125rem;
-    color: var(--pf-text-muted, #94a3b8);
+    color: var(--pf-text-muted);
     transition: transform 0.2s ease;
     flex-shrink: 0;
   }
@@ -196,7 +196,7 @@
     padding: 0 1.25rem 1.25rem 3rem;
     font-size: 0.9375rem;
     line-height: 1.6;
-    color: var(--pf-text-secondary, #64748b);
+    color: var(--pf-on-surface-variant);
 
     p {
       margin: 0;
@@ -216,8 +216,8 @@
   flex-direction: column;
   padding: 1.375rem;
   border-radius: 1rem;
-  border: 1px solid var(--pf-border-color, rgba(255, 255, 255, 0.08));
-  background: var(--pf-card-bg, #ffffff);
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-card-bg);
   text-decoration: none;
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 
@@ -253,14 +253,14 @@
   &__title {
     font-size: 1.0625rem;
     font-weight: 600;
-    color: var(--pf-text-primary, #0f172a);
+    color: var(--pf-on-surface);
     margin: 0 0 0.375rem;
   }
 
   &__desc {
     font-size: 0.8125rem;
     line-height: 1.5;
-    color: var(--pf-text-secondary, #64748b);
+    color: var(--pf-on-surface-variant);
     margin: 0 0 1rem;
     flex-grow: 1;
   }
@@ -311,14 +311,14 @@
   &__title {
     font-size: 1.25rem;
     font-weight: 700;
-    color: var(--pf-text-primary, #0f172a);
+    color: var(--pf-on-surface);
     margin: 0 0 0.375rem;
   }
 
   &__desc {
     font-size: 0.875rem;
     line-height: 1.55;
-    color: var(--pf-text-secondary, #64748b);
+    color: var(--pf-on-surface-variant);
     margin: 0;
   }
 

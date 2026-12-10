@@ -267,7 +267,7 @@
     background: #ffffff;
     border-radius: 6px;
     overflow: hidden;
-    border: 1px solid rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--pf-border-color);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
     display: flex;
     align-items: center;
@@ -294,14 +294,14 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-    color: #94a3b8;
+    background: linear-gradient(135deg, var(--pf-surface-container) 0%, var(--pf-surface-container-high) 100%);
+    color: var(--pf-text-muted);
     font-size: 20px;
 
     .page-card__skeleton-text {
       font-size: 11px;
       font-weight: 700;
-      color: #64748b;
+      color: var(--pf-on-surface-variant);
     }
   }
 }

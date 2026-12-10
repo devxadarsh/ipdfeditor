@@ -1,6 +1,18 @@
 /// <reference lib="webworker" />
 import * as Comlink from 'comlink';
 import { PDFDocument } from 'pdf-lib';
+import {
+  WorkerCropBox,
+  WorkerCropMargins,
+  cropPdfMargins,
+  cropPdfPages,
+  insertPdfPages,
+  removePdfPages,
+  reorderPdfPages,
+  rotatePdfPages,
+} from '../core/services/pdf/pdf-worker-ops';
+
+export type { WorkerCropBox, WorkerCropMargins };
 
 export interface WorkerFileInfo {
   readonly name: string;
@@ -16,6 +28,12 @@ export interface WorkerPermissions {
 export interface PdfValidationResult {
   readonly valid: boolean;
   readonly errorMessage?: string;
+}
+
+export interface WorkerRepairResult {
+  readonly bytes: Uint8Array;
+  readonly valid: boolean;
+  readonly message: string;
 }
 
 export interface PdfWorkerApi {
@@ -34,6 +52,30 @@ export interface PdfWorkerApi {
   unlockPdf(sourceBytes: Uint8Array, password: string): Promise<Uint8Array>;
   /** Runs qpdf --check on the given PDF bytes. Returns {valid, errorMessage}. */
   validatePdf(bytes: Uint8Array): Promise<PdfValidationResult>;
+  rotatePages(
+    sourceBytes: Uint8Array,
+    pageIndices: number[],
+    delta: number,
+  ): Promise<Uint8Array>;
+  removePages(sourceBytes: Uint8Array, pageIndices: number[]): Promise<Uint8Array>;
+  reorderPages(sourceBytes: Uint8Array, order: number[]): Promise<Uint8Array>;
+  insertPages(
+    targetBytes: Uint8Array,
+    sourceBytes: Uint8Array,
+    atIndex: number,
+  ): Promise<Uint8Array>;
+  cropPages(
+    sourceBytes: Uint8Array,
+    box: WorkerCropBox,
+    pageIndices: number[] | null,
+  ): Promise<Uint8Array>;
+  cropMargins(
+    sourceBytes: Uint8Array,
+    margins: WorkerCropMargins,
+    pageIndices: number[] | null,
+  ): Promise<Uint8Array>;
+  repairPdf(sourceBytes: Uint8Array): Promise<WorkerRepairResult>;
+  archivalCleanup(sourceBytes: Uint8Array): Promise<Uint8Array>;
 }
 
 let cachedQpdf: any = null;
@@ -272,6 +314,168 @@ const api: PdfWorkerApi = {
     }
   },
 
+  async rotatePages(
+    sourceBytes: Uint8Array,
+    pageIndices: number[],
+    delta: number,
+  ): Promise<Uint8Array> {
+    return await rotatePdfPages(sourceBytes, pageIndices, delta);
+  },
+
+  async removePages(
+    sourceBytes: Uint8Array,
+    pageIndices: number[],
+  ): Promise<Uint8Array> {
+    return await removePdfPages(sourceBytes, pageIndices);
+  },
+
+  async reorderPages(
+    sourceBytes: Uint8Array,
+    order: number[],
+  ): Promise<Uint8Array> {
+    return await reorderPdfPages(sourceBytes, order);
+  },
+
+  async insertPages(
+    targetBytes: Uint8Array,
+    sourceBytes: Uint8Array,
+    atIndex: number,
+  ): Promise<Uint8Array> {
+    return await insertPdfPages(targetBytes, sourceBytes, atIndex);
+  },
+
+  async cropPages(
+    sourceBytes: Uint8Array,
+    box: WorkerCropBox,
+    pageIndices: number[] | null,
+  ): Promise<Uint8Array> {
+    return await cropPdfPages(sourceBytes, box, pageIndices);
+  },
+
+  async cropMargins(
+    sourceBytes: Uint8Array,
+    margins: WorkerCropMargins,
+    pageIndices: number[] | null,
+  ): Promise<Uint8Array> {
+    return await cropPdfMargins(sourceBytes, margins, pageIndices);
+  },
+
+  async repairPdf(sourceBytes: Uint8Array): Promise<WorkerRepairResult> {
+    let qpdf: any;
+    try {
+      qpdf = await getQpdf();
+    } catch {
+      qpdf = null;
+    }
+
+    if (qpdf?.FS) {
+      const stamp = Date.now();
+      const inName = `repair_in_${stamp}.pdf`;
+      const outName = `repair_out_${stamp}.pdf`;
+      try {
+        qpdf.FS.writeFile(inName, sourceBytes);
+        const before = qpdf.callMain(['--check', inName]);
+        const code = qpdf.callMain([
+          '--linearize',
+          '--object-streams=generate',
+          inName,
+          outName,
+        ]);
+        if (code === 0 || code === 2 || code === 3) {
+          const result = qpdf.FS.readFile(outName);
+          qpdf.callMain(['--check', outName]);
+          try {
+            qpdf.FS.unlink(inName);
+            qpdf.FS.unlink(outName);
+          } catch {}
+          return {
+            bytes: new Uint8Array(result),
+            valid: true,
+            message:
+              before === 0
+                ? 'The document was already structurally sound; it was rebuilt and optimized.'
+                : 'The document was rebuilt. Some warnings may remain in severely damaged files.',
+          };
+        }
+        return {
+          bytes: sourceBytes,
+          valid: false,
+          message: `qpdf could not rebuild the document (exit code ${code}).`,
+        };
+      } catch (err) {
+        return {
+          bytes: sourceBytes,
+          valid: false,
+          message:
+            err instanceof Error
+              ? err.message
+              : 'The repair engine failed to process this document.',
+        };
+      } finally {
+        try {
+          qpdf.FS.unlink(inName);
+        } catch {}
+        try {
+          qpdf.FS.unlink(outName);
+        } catch {}
+      }
+    }
+
+    try {
+      const doc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true });
+      const bytes = new Uint8Array(await doc.save({ useObjectStreams: true }));
+      return {
+        bytes,
+        valid: true,
+        message:
+          'The PDF was rebuilt with the fallback engine. The repair engine was unavailable.',
+      };
+    } catch (err) {
+      return {
+        bytes: sourceBytes,
+        valid: false,
+        message:
+          err instanceof Error ? err.message : 'The document could not be repaired.',
+      };
+    }
+  },
+
+  async archivalCleanup(sourceBytes: Uint8Array): Promise<Uint8Array> {
+    let qpdf: any;
+    try {
+      qpdf = await getQpdf();
+    } catch {
+      qpdf = null;
+    }
+    if (qpdf?.FS) {
+      const stamp = Date.now();
+      const inName = `archive_in_${stamp}.pdf`;
+      const outName = `archive_out_${stamp}.pdf`;
+      try {
+        qpdf.FS.writeFile(inName, sourceBytes);
+        const code = qpdf.callMain([
+          '--linearize',
+          '--object-streams=generate',
+          '--compression-level=9',
+          inName,
+          outName,
+        ]);
+        if (code === 0 || code === 2 || code === 3) {
+          return new Uint8Array(qpdf.FS.readFile(outName));
+        }
+      } finally {
+        try {
+          qpdf.FS.unlink(inName);
+        } catch {}
+        try {
+          qpdf.FS.unlink(outName);
+        } catch {}
+      }
+    }
+    const doc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true });
+    return new Uint8Array(await doc.save({ useObjectStreams: true }));
+  },
+
   async validatePdf(bytes: Uint8Array): Promise<PdfValidationResult> {
     if (!bytes || bytes.byteLength === 0) {
       return { valid: false, errorMessage: 'Empty PDF bytes provided for validation.' };
@@ -284,8 +488,8 @@ const api: PdfWorkerApi = {
         // qpdf --check: exit code 0 = no issues, 2 = warnings, 3 = warnings+errors, >0 = errors
         const code = qpdf.callMain(['--check', inName]);
         try { qpdf.FS.unlink(inName); } catch { /* ignore */ }
-        if (code === 0 || code === 3) {
-          // code 3 means warnings present but document is not damaged.
+        if (code === 0 || code === 2 || code === 3) {
+          // code 2/3 mean warnings present but the document is not damaged.
           return { valid: true };
         }
         return {

@@ -1,19 +1,17 @@
 <section class="tool-page tool-page--split">
   <div class="pf-container">
-    <app-breadcrumbs [items]="seoConfig.breadcrumbs"></app-breadcrumbs>
+    <app-breadcrumbs [items]="seoConfig().breadcrumbs"></app-breadcrumbs>
 
     <!-- Symmetric Tool Header -->
     <header class="tool-header">
       <div class="tool-header__title-row">
-        <h1 class="tool-header__title">Split &amp; Extract PDF</h1>
+        <h1 class="tool-header__title">{{ pageTitle() }}</h1>
         <span class="tool-cat-pill tool-cat-pill--organize">
           <i class="fa-solid fa-scissors"></i>
           <span>Organize Suite</span>
         </span>
       </div>
-      <p class="tool-header__subtitle">
-        Preview pages live, select pages to extract into a new document, or split into separate files.
-      </p>
+      <p class="tool-header__subtitle">{{ pageSubtitle() }}</p>
     </header>
 
     <div class="tool-page__body">
@@ -24,9 +22,15 @@
             <div class="pf-landing-badge pf-landing-badge--organize">
               <i class="fa-solid fa-scissors"></i>
             </div>
-            <h2 class="pf-landing-title">Split or Extract PDF Pages</h2>
+            <h2 class="pf-landing-title">
+              {{ mode() === 'remove' ? 'Remove PDF Pages' : 'Split or Extract PDF Pages' }}
+            </h2>
             <p class="pf-landing-subtitle">
-              Choose or drop a PDF document to preview pages, extract chosen pages into a new document, or split by intervals.
+              {{
+                mode() === 'remove'
+                  ? 'Choose or drop a PDF document to preview pages and delete the ones you do not want.'
+                  : 'Choose or drop a PDF document to preview pages, extract chosen pages into a new document, or split by intervals.'
+              }}
             </p>
 
             <div class="pf-landing-dropzone">
@@ -60,6 +64,8 @@
           <h2 class="split-success-title">
             @if (res.mode === 'extract') {
               Pages Extracted Successfully!
+            } @else if (res.mode === 'remove') {
+              Pages Removed Successfully!
             } @else {
               PDF Document Split Successfully!
             }
@@ -67,6 +73,8 @@
           <p class="split-success-subtitle">
             @if (res.mode === 'extract') {
               Extracted {{ selectedPages().length }} pages into <strong>{{ res.singleFilename }}</strong>.
+            } @else if (res.mode === 'remove') {
+              Removed {{ selectedPages().length }} pages from <strong>{{ loadedFile()!.name }}</strong>.
             } @else {
               Generated <strong>{{ res.count }}</strong> separate documents from {{ loadedFile()!.name }}.
             }
@@ -80,7 +88,7 @@
                 (click)="downloadSingleFile({ name: res.singleFilename!, blob: res.singleBlob! })"
               >
                 <i class="fa-solid fa-download"></i>
-                <span>Download Extracted PDF</span>
+                <span>{{ res.mode === 'remove' ? 'Download Updated PDF' : 'Download Extracted PDF' }}</span>
               </button>
               <button
                 type="button"
@@ -238,15 +246,36 @@
                     <i class="fa-solid fa-circle-check"></i>
                   </div>
                 </button>
+
+                <button
+                  type="button"
+                  class="split-mode-card"
+                  [class.split-mode-card--active]="mode() === 'remove'"
+                  (click)="setMode('remove')"
+                >
+                  <div class="split-mode-card__icon">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </div>
+                  <div class="split-mode-card__body">
+                    <h3 class="split-mode-card__title">Remove Pages</h3>
+                    <p class="split-mode-card__desc">
+                      Select pages to delete and keep the rest of the document in a new PDF.
+                    </p>
+                  </div>
+                  <div class="split-mode-card__check">
+                    <i class="fa-solid fa-circle-check"></i>
+                  </div>
+                </button>
               </div>
 
               <!-- Interactive Visual Page Selector Matrix (For Extract & Custom Range) -->
-              @if (mode() === 'extract') {
+              @if (mode() === 'extract' || mode() === 'remove') {
                 <div class="split-selector-section">
                   <div class="split-selector-header">
                     <div class="split-selector-title-wrap">
                       <span class="pf-label-caps">
-                        Select Pages ({{ selectedPages().length }} of {{ pageCount() }} selected)
+                        {{ mode() === 'remove' ? 'Select pages to remove' : 'Select pages' }}
+                        ({{ selectedPages().length }} of {{ pageCount() }} selected)
                       </span>
                       <span class="pf-text-muted">Click a page to select and preview its content:</span>
                     </div>
@@ -321,7 +350,13 @@
                     </div>
                     <div class="split-range-config__hint pf-text-muted">
                       <i class="fa-solid fa-circle-info"></i>
-                      <span>Selected pages and custom intervals will be compiled in order into a single extracted PDF document.</span>
+                      <span>
+                        @if (mode() === 'remove') {
+                          Selected pages will be deleted; every other page is kept in the output.
+                        } @else {
+                          Selected pages and custom intervals will be compiled in order into a single extracted PDF document.
+                        }
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -352,17 +387,24 @@
                 <button
                   class="pf-btn pf-btn--primary pf-btn--xl w-100"
                   type="button"
-                  [disabled]="splitting() || (mode() === 'extract' && selectedPages().length === 0)"
+                  [disabled]="splitting() || ((mode() === 'extract' || mode() === 'remove') && selectedPages().length === 0) || (mode() === 'remove' && selectedPages().length >= pageCount())"
                   (click)="split()"
                 >
                   @if (splitting()) {
                     <i class="fa-solid fa-spinner fa-spin"></i>
                     <span>Processing Document…</span>
                   } @else {
-                    <i class="fa-solid" [class.fa-file-export]="mode() === 'extract'" [class.fa-scissors]="mode() === 'every'"></i>
+                    <i
+                      class="fa-solid"
+                      [class.fa-file-export]="mode() === 'extract'"
+                      [class.fa-scissors]="mode() === 'every'"
+                      [class.fa-trash-can]="mode() === 'remove'"
+                    ></i>
                     <span>
                       @if (mode() === 'every') {
                         Split All {{ pageCount() }} Pages {{ downloadAsZip() ? 'into ZIP Archive' : '' }}
+                      } @else if (mode() === 'remove') {
+                        Remove {{ selectedPages().length }} Selected Page{{ selectedPages().length === 1 ? '' : 's' }}
                       } @else {
                         Extract {{ selectedPages().length }} Selected Page{{ selectedPages().length === 1 ? '' : 's' }} to New PDF
                       }
@@ -476,6 +518,6 @@
     }
 
     <!-- Comprehensive On-Page SEO Section -->
-    <app-tool-seo-content [config]="seoConfig"></app-tool-seo-content>
+    <app-tool-seo-content [config]="seoConfig()"></app-tool-seo-content>
   </div>
 </section>

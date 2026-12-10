@@ -117,23 +117,25 @@
         </div>
 
         <!-- Floating Showcase Badges -->
-        <div class="floating-badge floating-badge--top">
-          <div class="floating-badge__icon floating-badge__icon--speed">
-            <i class="fa-solid fa-bolt"></i>
+        <div class="hero__floating-badges">
+          <div class="floating-badge floating-badge--top">
+            <div class="floating-badge__icon floating-badge__icon--speed">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+            <div class="floating-badge__text">
+              <strong>12ms Engine</strong>
+              <span>Multi-thread WASM</span>
+            </div>
           </div>
-          <div class="floating-badge__text">
-            <strong>12ms Engine</strong>
-            <span>Multi-thread WASM</span>
-          </div>
-        </div>
 
-        <div class="floating-badge floating-badge--bottom">
-          <div class="floating-badge__icon floating-badge__icon--privacy">
-            <i class="fa-solid fa-lock"></i>
-          </div>
-          <div class="floating-badge__text">
-            <strong>Zero Cloud Data</strong>
-            <span>Device Sandbox</span>
+          <div class="floating-badge floating-badge--bottom">
+            <div class="floating-badge__icon floating-badge__icon--privacy">
+              <i class="fa-solid fa-lock"></i>
+            </div>
+            <div class="floating-badge__text">
+              <strong>Zero Cloud Data</strong>
+              <span>Device Sandbox</span>
+            </div>
           </div>
         </div>
       </div>
@@ -178,154 +180,10 @@
   </div>
 </section>
 
-<!-- Featured Tools Bento Grid -->
-<section class="featured-tools">
+<!-- iLovePDF-style full tool catalog -->
+<section class="tools-directory" id="all-pdf-tools">
   <div class="pf-container">
-    <div class="section-heading">
-      <span class="section-tag section-tag--primary">
-        <i class="fa-solid fa-toolbox"></i> Popular Workflows
-      </span>
-      <h2 class="section-title">Power Tools for Everyday Documents</h2>
-      <p class="section-subtitle">
-        Everything you need to edit, format, convert, and protect PDFs without leaving your browser.
-      </p>
-    </div>
-
-    <div class="featured-grid">
-      @for (tool of featuredTools; track tool.title) {
-        <a class="bento-tool-card" [ngClass]="'bento-tool-card--' + tool.category" [routerLink]="tool.path">
-          <div class="bento-tool-card__top">
-            <div class="bento-tool-card__icon">
-              <i [ngClass]="tool.icon"></i>
-            </div>
-            @if (tool.badge) {
-              <span class="bento-tool-card__badge">{{ tool.badge }}</span>
-            }
-          </div>
-
-          <div class="bento-tool-card__content">
-            <h3 class="bento-tool-card__title">{{ tool.title }}</h3>
-            <p class="bento-tool-card__desc">{{ tool.description }}</p>
-          </div>
-
-          <div class="bento-tool-card__action">
-            <span>Launch tool</span>
-            <i class="fa-solid fa-arrow-right"></i>
-          </div>
-        </a>
-      }
-    </div>
-  </div>
-</section>
-
-<!-- "Why iPDFEditor" Architecture Bento Grid -->
-<section class="pillars-section">
-  <div class="pf-container">
-    <div class="section-heading">
-      <span class="section-tag section-tag--success">
-        <i class="fa-solid fa-microchip"></i> Architectural Superiority
-      </span>
-      <h2 class="section-title">Why Traditional PDF Sites Are Obsolete</h2>
-      <p class="section-subtitle">
-        Most web-based PDF editors quietly upload your personal contracts, tax sheets, and confidential reports to remote servers. iPDFEditor operates on a zero-trust, browser-only architecture.
-      </p>
-    </div>
-
-    <div class="pillars-grid">
-      @for (pillar of pillars; track pillar.title) {
-        <div class="pillar-card">
-          <div class="pillar-card__head">
-            <div class="pillar-card__icon">
-              <i [ngClass]="pillar.icon"></i>
-            </div>
-            <span class="pillar-card__tag">{{ pillar.tag }}</span>
-          </div>
-          <h3 class="pillar-card__title">{{ pillar.title }}</h3>
-          <p class="pillar-card__desc">{{ pillar.description }}</p>
-        </div>
-      }
-    </div>
-  </div>
-</section>
-
-<!-- 3-Step Process Flow -->
-<section class="howitworks-section">
-  <div class="pf-container">
-    <div class="section-heading">
-      <span class="section-tag">
-        <i class="fa-solid fa-diagram-project"></i> Simple &amp; Seamless
-      </span>
-      <h2 class="section-title">How iPDFEditor Works</h2>
-      <p class="section-subtitle">
-        Three streamlined steps from file selection to perfected export.
-      </p>
-    </div>
-
-    <div class="steps-grid">
-      @for (s of steps; track s.title) {
-        <div class="step-card">
-          <div class="step-card__header">
-            <span class="step-card__num">{{ s.num }}</span>
-            <div class="step-card__icon-box">
-              <i [ngClass]="s.icon"></i>
-            </div>
-          </div>
-          <h3 class="step-card__title">{{ s.title }}</h3>
-          <p class="step-card__text">{{ s.text }}</p>
-        </div>
-      }
-    </div>
-  </div>
-</section>
-
-<!-- All Tools Directory -->
-<section class="tools-directory">
-  <div class="pf-container">
-    <div class="section-heading">
-      <span class="section-tag">
-        <i class="fa-solid fa-list-check"></i> Complete Catalog
-      </span>
-      <h2 class="section-title">Explore All 10 Precision Tools</h2>
-      <p class="section-subtitle">
-        Every capability is engineered to run offline and locally.
-      </p>
-    </div>
-
-    <div class="categories-list">
-      @for (cat of categories; track cat.id) {
-        <div class="category-block">
-          <div class="category-block__header">
-            <div class="category-block__icon" [ngClass]="'category-block__icon--' + cat.id">
-              <i [ngClass]="cat.icon"></i>
-            </div>
-            <div>
-              <h3 class="category-block__title">{{ cat.title }}</h3>
-              <p class="category-block__desc">{{ cat.description }}</p>
-            </div>
-          </div>
-
-          <div class="category-block__grid">
-            @for (item of cat.items; track item.title) {
-              <a class="directory-card" [routerLink]="item.path">
-                <div class="directory-card__icon" [ngClass]="'directory-card__icon--' + cat.id">
-                  <i [ngClass]="item.icon"></i>
-                </div>
-                <div class="directory-card__body">
-                  <div class="directory-card__title-row">
-                    <h4 class="directory-card__title">{{ item.title }}</h4>
-                    @if (item.badge) {
-                      <span class="directory-card__badge">{{ item.badge }}</span>
-                    }
-                  </div>
-                  <p class="directory-card__desc">{{ item.description }}</p>
-                </div>
-                <i class="fa-solid fa-chevron-right directory-card__arrow"></i>
-              </a>
-            }
-          </div>
-        </div>
-      }
-    </div>
+    <app-tool-catalog [showSearch]="false"></app-tool-catalog>
   </div>
 </section>
 

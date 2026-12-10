@@ -1,6 +1,7 @@
 import {
   validatePdfFile,
   validateImageFile,
+  validateRawDocumentFile,
   verifyPdfMagic,
   formatBytes,
   safeFileName,
@@ -71,6 +72,23 @@ describe('file.util', () => {
       expect(() =>
         validateImageFile(makeFile('', 'empty.png', 'image/png')),
       ).toThrowError(FileValidationError);
+    });
+  });
+
+  describe('validateRawDocumentFile', () => {
+    it('accepts non-empty document files within the limit', () => {
+      const result = validateRawDocumentFile(makeFile('hello', 'doc.docx', ''));
+      expect(result.name).toBe('doc.docx');
+    });
+
+    it('rejects empty and oversized document files', () => {
+      expect(() =>
+        validateRawDocumentFile(makeFile('', 'empty.docx', '')),
+      ).toThrowError(FileValidationError);
+      const huge = makeFile('x', 'huge.pptx', '', 600 * 1024 * 1024);
+      expect(() => validateRawDocumentFile(huge)).toThrowError(
+        FileValidationError,
+      );
     });
   });
 

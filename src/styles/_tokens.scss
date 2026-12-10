@@ -43,6 +43,7 @@ $pf-radius-full: 9999px;
 
   // Brand
   --pf-primary: #004ac6;
+  --pf-primary-hover: #003da6;
   --pf-primary-container: #2563eb;
   --pf-on-primary: #ffffff;
   --pf-on-primary-container: #eeefff;
@@ -80,11 +81,13 @@ $pf-radius-full: 9999px;
   --pf-radius-lg: #{$pf-radius-lg};
   --pf-radius-xl: #{$pf-radius-xl};
   --pf-radius-full: #{$pf-radius-full};
+  --pf-radius-pill: #{$pf-radius-full};
 
   // Elevation
   --pf-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.04);
   --pf-shadow-2: 0 4px 6px rgba(0, 0, 0, 0.05);
   --pf-shadow-3: 0 10px 15px rgba(0, 0, 0, 0.1);
+  --pf-shadow-4: 0 20px 25px rgba(0, 0, 0, 0.15);
 
   // Categories
   --pf-cat-edit: #2563eb;
@@ -101,6 +104,17 @@ $pf-radius-full: 9999px;
   --pf-gradient-hero-text: linear-gradient(135deg, #004ac6 0%, #2563eb 60%, #7c3aed 100%);
   --pf-card-border-hover: rgba(37, 99, 235, 0.35);
   --pf-card-glow: 0 12px 32px rgba(37, 99, 235, 0.08);
+
+  // Semantic UI aliases
+  --pf-card-bg: #ffffff;
+  --pf-border-color: rgba(15, 23, 42, 0.1);
+  --pf-border-subtle: rgba(15, 23, 42, 0.08);
+  --pf-text-primary: #0f172a;
+  --pf-text-secondary: #475569;
+  --pf-text-muted: #64748b;
+  --pf-on-surface-muted: #64748b;
+  --pf-on-background-muted: #64748b;
+  --pf-border: rgba(15, 23, 42, 0.12);
 
   // Typography
   --pf-font-base: #{$pf-font-base};
@@ -131,6 +145,7 @@ $pf-radius-full: 9999px;
   --pf-surface-tint: #3b82f6;
 
   --pf-primary: #5b8cff;
+  --pf-primary-hover: #4778f5;
   --pf-primary-container: #2563eb;
   --pf-on-primary: #061a3a;
   --pf-on-primary-container: #dbe5ff;
@@ -156,6 +171,7 @@ $pf-radius-full: 9999px;
   --pf-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --pf-shadow-2: 0 4px 6px rgba(0, 0, 0, 0.5);
   --pf-shadow-3: 0 10px 15px rgba(0, 0, 0, 0.6);
+  --pf-shadow-4: 0 20px 25px rgba(0, 0, 0, 0.65);
 
   // Categories (Dark)
   --pf-cat-edit: #60a5fa;
@@ -172,4 +188,26 @@ $pf-radius-full: 9999px;
   --pf-gradient-hero-text: linear-gradient(135deg, #60a5fa 0%, #93c5fd 50%, #c4b5fd 100%);
   --pf-card-border-hover: rgba(96, 165, 250, 0.45);
   --pf-card-glow: 0 12px 32px rgba(59, 130, 246, 0.15);
+
+  // Semantic UI aliases (Dark)
+  --pf-card-bg: #162136;
+  --pf-border-color: rgba(255, 255, 255, 0.1);
+  --pf-border-subtle: rgba(255, 255, 255, 0.08);
+  --pf-text-primary: #f8fafc;
+  --pf-text-secondary: #cbd5e1;
+  --pf-text-muted: #94a3b8;
+  --pf-on-surface-muted: #94a3b8;
+  --pf-on-background-muted: #94a3b8;
+  --pf-border: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme='dark'][data-bs-theme='dark'] {
+  --bs-body-bg: var(--pf-surface);
+  --bs-body-color: var(--pf-on-surface);
+  --bs-emphasis-color: var(--pf-on-surface);
+  --bs-secondary-color: var(--pf-on-surface-variant);
+  --bs-tertiary-bg: var(--pf-surface-container);
+  --bs-secondary-bg: var(--pf-surface-container-high);
+  --bs-border-color: var(--pf-border-color);
+  --bs-card-bg: var(--pf-card-bg);
 }

@@ -109,6 +109,19 @@ export async function verifyImageFile(file: File): Promise<ValidatedFile> {
   return validateImageFile(file);
 }
 
+export function validateRawDocumentFile(file: File): ValidatedFile {
+  if (!file) {
+    throw new FileValidationError('No file was provided.');
+  }
+  if (file.size === 0) {
+    throw new FileValidationError('The selected file is empty.');
+  }
+  if (file.size > MAX_BYTES) {
+    throw new FileValidationError('This file is too large (max 500 MB).');
+  }
+  return { file, name: file.name, sizeBytes: file.size };
+}
+
 export function safeFileName(name: string, fallbackExt = 'pdf'): string {
   const match = name.match(/\.([^.]+)$/);
   const ext = match ? match[1].toLowerCase() : fallbackExt;

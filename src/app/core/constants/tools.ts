@@ -1,4 +1,5 @@
 import { EditorTool, PdfToolId } from '../models/pdf.models';
+import { PDF_TOOL_CATEGORIES } from './pdf-tools';
 
 export interface NavItem {
   readonly label: string;
@@ -9,22 +10,22 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Home', path: '/', icon: 'fa-solid fa-house' },
   { label: 'Tools', path: '/tools', icon: 'fa-solid fa-toolbox' },
-  { label: 'Editor', path: '/editor', icon: 'fa-solid fa-pen-to-square' },
-  { label: 'Merge', path: '/merge', icon: 'fa-solid fa-object-group' },
-  { label: 'Split', path: '/split', icon: 'fa-solid fa-scissors' },
-  { label: 'Compress', path: '/compress', icon: 'fa-solid fa-compress' },
+  { label: 'Editor', path: '/edit-pdf', icon: 'fa-solid fa-pen-to-square' },
+  { label: 'Merge', path: '/merge-pdf', icon: 'fa-solid fa-object-group' },
+  { label: 'Split', path: '/split-pdf', icon: 'fa-solid fa-scissors' },
+  { label: 'Compress', path: '/compress-pdf', icon: 'fa-solid fa-compress' },
   { label: 'Convert', path: '/convert', icon: 'fa-solid fa-arrows-rotate' },
   {
     label: 'Protect',
-    path: '/security/protect',
+    path: '/protect-pdf',
     icon: 'fa-solid fa-lock',
   },
   {
     label: 'Unlock',
-    path: '/security/unlock',
+    path: '/unlock-pdf',
     icon: 'fa-solid fa-lock-open',
   },
-  { label: 'Signature', path: '/signature', icon: 'fa-solid fa-signature' },
+  { label: 'Signature', path: '/sign-pdf', icon: 'fa-solid fa-signature' },
   { label: 'Recent', path: '/recent', icon: 'fa-solid fa-clock-rotate-left' },
   { label: 'Settings', path: '/settings', icon: 'fa-solid fa-gear' },
   { label: 'Help', path: '/help', icon: 'fa-solid fa-circle-question' },
@@ -136,6 +137,14 @@ export const EDITOR_TOOLS: EditorTool[] = [
   },
 ];
 
+export type ToolCardCategory =
+  | 'edit'
+  | 'organize'
+  | 'optimize'
+  | 'security'
+  | 'convert-to'
+  | 'convert-from';
+
 export interface ToolCategory {
   readonly id: string;
   readonly title: string;
@@ -150,129 +159,43 @@ export interface ToolCard {
   readonly icon: string;
   readonly path: string;
   readonly badge?: string;
-  readonly category?: 'edit' | 'organize' | 'optimize' | 'security';
+  readonly category?: ToolCardCategory;
+  readonly keywords?: readonly string[];
 }
 
-export const TOOL_CATEGORIES: ToolCategory[] = [
-  {
-    id: 'edit',
-    title: 'Edit & Annotate',
-    description: 'Open a PDF and modify it directly in your browser.',
-    icon: 'fa-solid fa-pen-to-square',
-    items: [
-      {
-        title: 'PDF Editor',
-        description:
-          'Add text, shapes, highlights, signatures and images. All locally.',
-        icon: 'fa-solid fa-pen-to-square',
-        path: '/editor',
-        badge: 'Full Studio',
-        category: 'edit',
-      },
-      {
-        title: 'Add Signature',
-        description: 'Draw, type, or upload your signature and place it.',
-        icon: 'fa-solid fa-signature',
-        path: '/signature',
-        badge: 'Sign & Save',
-        category: 'edit',
-      },
-    ],
-  },
-  {
-    id: 'organize',
-    title: 'Organize',
-    description: 'Reorder, combine and split documents.',
-    icon: 'fa-solid fa-object-group',
-    items: [
-      {
-        title: 'Merge PDF',
-        description: 'Combine multiple PDFs into a single document.',
-        icon: 'fa-solid fa-object-group',
-        path: '/merge',
-        badge: 'Combine Files',
-        category: 'organize',
-      },
-      {
-        title: 'Split & Extract',
-        description: 'Extract selected pages, split every page, or separate by ranges.',
-        icon: 'fa-solid fa-scissors',
-        path: '/split',
-        badge: 'Split & Extract',
-        category: 'organize',
-      },
-    ],
-  },
-  {
-    id: 'optimize',
-    title: 'Optimize',
-    description: 'Reduce size and convert formats.',
-    icon: 'fa-solid fa-compress',
-    items: [
-      {
-        title: 'Compress PDF',
-        description: 'Shrink file size with honest, local compression.',
-        icon: 'fa-solid fa-compress',
-        path: '/compress',
-        badge: 'Reduce Size',
-        category: 'optimize',
-      },
-      {
-        title: 'Convert PDF',
-        description: 'PDF to Word, PNG, JPG, Text and images back to PDF.',
-        icon: 'fa-solid fa-arrows-rotate',
-        path: '/convert',
-        badge: 'Multi-Format',
-        category: 'optimize',
-      },
-      {
-        title: 'PDF to Word',
-        description: 'Convert PDF documents into editable Word (.docx) documents.',
-        icon: 'fa-solid fa-file-word',
-        path: '/convert',
-        badge: 'Docx',
-        category: 'optimize',
-      },
-    ],
-  },
-  {
-    id: 'security',
-    title: 'Security',
-    description: 'Protect and unlock documents.',
-    icon: 'fa-solid fa-lock',
-    items: [
-      {
-        title: 'Protect PDF',
-        description: 'Add a password and permission restrictions.',
-        icon: 'fa-solid fa-lock',
-        path: '/security/protect',
-        badge: 'AES-256',
-        category: 'security',
-      },
-      {
-        title: 'Unlock PDF',
-        description: 'Remove a password from a supported PDF.',
-        icon: 'fa-solid fa-lock-open',
-        path: '/security/unlock',
-        badge: 'Decrypt',
-        category: 'security',
-      },
-      {
-        title: 'Verify & Forensics',
-        description: 'Verify digital signatures, check tampering, and inspect revision history.',
-        icon: 'fa-solid fa-shield-halved',
-        path: '/security/verify',
-        badge: 'Forensics',
-        category: 'security',
-      },
-      {
-        title: 'Edit Metadata',
-        description: 'View, edit, or sanitize hidden PDF author and document properties.',
-        icon: 'fa-solid fa-circle-info',
-        path: '/security/metadata',
-        badge: 'Clean Exif',
-        category: 'security',
-      },
-    ],
-  },
-];
+const CATEGORY_TOOL_THEME: Record<string, ToolCardCategory> = {
+  organize: 'organize',
+  optimize: 'optimize',
+  'convert-to': 'optimize',
+  'convert-from': 'optimize',
+  edit: 'edit',
+  security: 'security',
+};
+
+/**
+ * Backwards-compatible catalog derived from the canonical PDF tool registry.
+ * New code should import PDF_TOOLS / PDF_TOOL_CATEGORIES directly.
+ */
+export const TOOL_CATEGORIES: ToolCategory[] = PDF_TOOL_CATEGORIES.map((cat) => ({
+  id: cat.id,
+  title: cat.title,
+  description: cat.description,
+  icon: cat.icon,
+  items: cat.items.map((tool) => ({
+    title: tool.title,
+    description: tool.description,
+    icon: tool.icon,
+    path: tool.slug,
+    badge: tool.badge,
+    category: CATEGORY_TOOL_THEME[cat.id] ?? 'edit',
+    keywords: tool.keywords,
+  })),
+}));
+
+export { PDF_TOOLS, PDF_TOOL_CATEGORIES, PDF_TOOLS_BY_SLUG } from './pdf-tools';
+export type {
+  PdfToolDefinition,
+  PdfToolCategory,
+  PdfToolCategoryId,
+  PdfToolEngine,
+} from './pdf-tools';

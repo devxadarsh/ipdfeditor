@@ -29,7 +29,15 @@
               "node-forge",
               "tesseract.js",
               "base64-js",
-              "brotli"
+              "brotli",
+              "mammoth",
+              "pptxgenjs",
+              "underscore",
+              "jszip",
+              "lop",
+              "dingbat-to-unicode",
+              "xmlbuilder",
+              "@xmldom/xmldom"
             ],
             "externalDependencies": [
               "fs",
@@ -58,6 +66,26 @@
                 "glob": "pdfium.wasm",
                 "input": "node_modules/@embedpdf/pdfium/dist",
                 "output": "."
+              },
+              {
+                "glob": "worker.min.js",
+                "input": "node_modules/tesseract.js/dist",
+                "output": "tesseract"
+              },
+              {
+                "glob": "*.wasm",
+                "input": "node_modules/tesseract.js-core",
+                "output": "tesseract-core"
+              },
+              {
+                "glob": "tesseract-core*.js",
+                "input": "node_modules/tesseract.js-core",
+                "output": "tesseract-core"
+              },
+              {
+                "glob": "eng.traineddata.gz",
+                "input": "node_modules/@tesseract.js-data/eng/4.0.0",
+                "output": "tessdata"
               }
             ],
             "styles": [
@@ -137,6 +165,26 @@
                 "glob": "pdfium.wasm",
                 "input": "node_modules/@embedpdf/pdfium/dist",
                 "output": "."
+              },
+              {
+                "glob": "worker.min.js",
+                "input": "node_modules/tesseract.js/dist",
+                "output": "tesseract"
+              },
+              {
+                "glob": "*.wasm",
+                "input": "node_modules/tesseract.js-core",
+                "output": "tesseract-core"
+              },
+              {
+                "glob": "tesseract-core*.js",
+                "input": "node_modules/tesseract.js-core",
+                "output": "tesseract-core"
+              },
+              {
+                "glob": "eng.traineddata.gz",
+                "input": "node_modules/@tesseract.js-data/eng/4.0.0",
+                "output": "tessdata"
               }
             ],
             "styles": [

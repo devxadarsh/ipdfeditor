@@ -10,7 +10,7 @@
         </div>
         @if (entries().length > 0) {
           <div class="recent-page__header-actions">
-            <a class="pf-btn pf-btn--primary pf-btn--sm" routerLink="/editor">
+            <a class="pf-btn pf-btn--primary pf-btn--sm" routerLink="/edit-pdf">
               <i class="fa-solid fa-folder-open"></i> Open PDF
             </a>
             <button type="button" class="pf-btn pf-btn--ghost pf-btn--sm" (click)="clearAll()">
@@ -71,7 +71,7 @@
         <p class="pf-text-muted">
           Documents you open will appear here for quick access within 30 days.
         </p>
-        <a class="pf-btn pf-btn--primary" routerLink="/editor">
+        <a class="pf-btn pf-btn--primary" routerLink="/edit-pdf">
           <i class="fa-solid fa-folder-open"></i> Open a PDF
         </a>
       </div>

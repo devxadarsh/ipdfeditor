@@ -1,5 +1,5 @@
 import { Component, signal, computed, inject, HostListener } from '@angular/core';
-import { RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { RouterLink, Router } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { ThemeService } from '../../core/services/theme.service';
 
@@ -15,14 +15,20 @@ export interface HeaderCategoryMenu {
   readonly id: string;
   readonly label: string;
   readonly icon: string;
-  readonly categoryTheme: 'organize' | 'optimize' | 'security' | 'more';
+  readonly categoryTheme:
+    | 'organize'
+    | 'optimize'
+    | 'convert'
+    | 'edit'
+    | 'security'
+    | 'more';
   readonly items: HeaderToolItem[];
 }
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, NgClass],
+  imports: [RouterLink, NgClass],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss'
 })
@@ -37,78 +43,71 @@ export class HeaderComponent {
       icon: 'fa-solid fa-object-group',
       categoryTheme: 'organize',
       items: [
-        {
-          label: 'Merge PDF',
-          path: '/merge',
-          icon: 'fa-solid fa-object-group',
-          description: 'Combine multiple PDFs into one document',
-          badge: 'Batch',
-        },
-        {
-          label: 'Split PDF',
-          path: '/split',
-          icon: 'fa-solid fa-scissors',
-          description: 'Extract pages or split into separate files',
-          badge: 'Ranges',
-        },
+        { label: 'Merge PDF', path: '/merge-pdf', icon: 'fa-solid fa-object-group', description: 'Combine PDFs in any order' },
+        { label: 'Split PDF', path: '/split-pdf', icon: 'fa-solid fa-scissors', description: 'Separate pages or ranges' },
+        { label: 'Remove pages', path: '/remove-pages', icon: 'fa-solid fa-trash-can', description: 'Delete unwanted pages' },
+        { label: 'Extract pages', path: '/extract-pages', icon: 'fa-solid fa-file-export', description: 'Pull pages into a new PDF' },
+        { label: 'Organize PDF', path: '/organize-pdf', icon: 'fa-solid fa-table-cells-large', description: 'Reorder pages visually', badge: 'Visual' },
+        { label: 'Scan to PDF', path: '/scan-to-pdf', icon: 'fa-solid fa-camera', description: 'Capture pages with your camera' },
       ],
     },
     {
       id: 'optimize',
       label: 'Optimize',
-      icon: 'fa-solid fa-compress',
+      icon: 'fa-solid fa-gauge-high',
       categoryTheme: 'optimize',
       items: [
-        {
-          label: 'Compress PDF',
-          path: '/compress',
-          icon: 'fa-solid fa-compress',
-          description: 'Shrink file size locally with zero upload',
-          badge: 'Fast',
-        },
-        {
-          label: 'Convert PDF',
-          path: '/convert',
-          icon: 'fa-solid fa-arrows-rotate',
-          description: 'Convert PDF to images/text and back',
-          badge: 'Multi-format',
-        },
+        { label: 'Compress PDF', path: '/compress-pdf', icon: 'fa-solid fa-compress', description: 'Reduce file size locally' },
+        { label: 'Repair PDF', path: '/repair-pdf', icon: 'fa-solid fa-screwdriver-wrench', description: 'Rebuild damaged files', badge: 'Best-effort' },
+        { label: 'OCR PDF', path: '/ocr-pdf', icon: 'fa-solid fa-text-slash', description: 'Make scans searchable' },
+      ],
+    },
+    {
+      id: 'convert',
+      label: 'Convert',
+      icon: 'fa-solid fa-arrows-rotate',
+      categoryTheme: 'convert',
+      items: [
+        { label: 'JPG to PDF', path: '/jpg-to-pdf', icon: 'fa-solid fa-file-image', description: 'Images into one PDF' },
+        { label: 'Word to PDF', path: '/word-to-pdf', icon: 'fa-solid fa-file-word', description: 'Convert DOCX locally', badge: 'Best-effort' },
+        { label: 'PowerPoint to PDF', path: '/powerpoint-to-pdf', icon: 'fa-solid fa-file-powerpoint', description: 'Render PPTX slides' },
+        { label: 'Excel to PDF', path: '/excel-to-pdf', icon: 'fa-solid fa-file-excel', description: 'Render XLSX tables' },
+        { label: 'HTML to PDF', path: '/html-to-pdf', icon: 'fa-solid fa-code', description: 'Paste or upload HTML' },
+        { label: 'PDF to JPG', path: '/pdf-to-jpg', icon: 'fa-solid fa-images', description: 'Export pages as images' },
+        { label: 'PDF to Word', path: '/pdf-to-word', icon: 'fa-solid fa-file-word', description: 'Create an editable DOCX' },
+        { label: 'PDF to PowerPoint', path: '/pdf-to-powerpoint', icon: 'fa-solid fa-file-powerpoint', description: 'Image-based slides' },
+        { label: 'PDF to Excel', path: '/pdf-to-excel', icon: 'fa-solid fa-file-excel', description: 'Extract text into XLSX' },
+        { label: 'PDF to PDF/A', path: '/pdf-to-pdfa', icon: 'fa-solid fa-box-archive', description: 'Archival-oriented cleanup', badge: 'Limited' },
+        { label: 'PDF to Markdown', path: '/pdf-to-markdown', icon: 'fa-brands fa-markdown', description: 'Headings, lists and notes', badge: 'New' },
+      ],
+    },
+    {
+      id: 'edit',
+      label: 'Edit',
+      icon: 'fa-solid fa-pen-to-square',
+      categoryTheme: 'edit',
+      items: [
+        { label: 'Edit PDF', path: '/edit-pdf', icon: 'fa-solid fa-pen-to-square', description: 'Annotate and edit pages', badge: 'Studio' },
+        { label: 'Rotate PDF', path: '/rotate-pdf', icon: 'fa-solid fa-rotate', description: 'Fix page orientation' },
+        { label: 'Add page numbers', path: '/add-page-numbers', icon: 'fa-solid fa-list-ol', description: 'Number headers or footers' },
+        { label: 'Add watermark', path: '/add-watermark', icon: 'fa-solid fa-droplet', description: 'Stamp text or images' },
+        { label: 'Crop PDF', path: '/crop-pdf', icon: 'fa-solid fa-crop-simple', description: 'Trim margins or areas' },
+        { label: 'PDF Forms', path: '/pdf-forms', icon: 'fa-solid fa-square-check', description: 'Fill, create and flatten fields', badge: 'New' },
       ],
     },
     {
       id: 'security',
       label: 'Security',
-      icon: 'fa-solid fa-lock',
+      icon: 'fa-solid fa-shield-halved',
       categoryTheme: 'security',
       items: [
-        {
-          label: 'Protect PDF',
-          path: '/security/protect',
-          icon: 'fa-solid fa-lock',
-          description: 'Add a password and permissions',
-          badge: 'AES-256',
-        },
-        {
-          label: 'Unlock PDF',
-          path: '/security/unlock',
-          icon: 'fa-solid fa-lock-open',
-          description: 'Remove password from a supported PDF',
-          badge: 'Decrypt',
-        },
-        {
-          label: 'Verify & Forensics',
-          path: '/security/verify',
-          icon: 'fa-solid fa-shield-halved',
-          description: 'Verify digital signatures & tamper history',
-          badge: 'Forensics',
-        },
-        {
-          label: 'Edit Metadata',
-          path: '/security/metadata',
-          icon: 'fa-solid fa-circle-info',
-          description: 'Inspect and sanitize document properties',
-          badge: 'Clean',
-        },
+        { label: 'Protect PDF', path: '/protect-pdf', icon: 'fa-solid fa-lock', description: 'Encrypt with a password' },
+        { label: 'Unlock PDF', path: '/unlock-pdf', icon: 'fa-solid fa-lock-open', description: 'Remove password protection' },
+        { label: 'Sign PDF', path: '/sign-pdf', icon: 'fa-solid fa-signature', description: 'Draw or type a signature' },
+        { label: 'Redact PDF', path: '/redact-pdf', icon: 'fa-solid fa-eraser', description: 'Permanently remove content', badge: 'Irreversible' },
+        { label: 'Compare PDF', path: '/compare-pdf', icon: 'fa-solid fa-code-compare', description: 'Text and visual diff', badge: 'New' },
+        { label: 'Verify & Forensics', path: '/security/verify', icon: 'fa-solid fa-magnifying-glass-chart', description: 'Inspect signatures and revisions' },
+        { label: 'Edit Metadata', path: '/security/metadata', icon: 'fa-solid fa-circle-info', description: 'View or sanitize properties' },
       ],
     },
     {
@@ -117,38 +116,11 @@ export class HeaderComponent {
       icon: 'fa-solid fa-ellipsis',
       categoryTheme: 'more',
       items: [
-        {
-          label: 'Add Signature',
-          path: '/signature',
-          icon: 'fa-solid fa-signature',
-          description: 'Draw, type, or stamp verified signatures',
-          badge: 'Sign',
-        },
-        {
-          label: 'All Tools Directory',
-          path: '/tools',
-          icon: 'fa-solid fa-toolbox',
-          description: 'Browse complete catalog of all 10 tools',
-          badge: 'All',
-        },
-        {
-          label: 'Recent Documents',
-          path: '/recent',
-          icon: 'fa-solid fa-clock-rotate-left',
-          description: 'Locally stored files in your browser',
-        },
-        {
-          label: 'Settings',
-          path: '/settings',
-          icon: 'fa-solid fa-gear',
-          description: 'Theme, auto-save, and privacy settings',
-        },
-        {
-          label: 'Help & Guide',
-          path: '/help',
-          icon: 'fa-solid fa-circle-question',
-          description: 'Keyboard shortcuts, guides & privacy FAQ',
-        },
+        { label: 'All tools', path: '/tools', icon: 'fa-solid fa-toolbox', description: 'Browse the complete catalog', badge: 'All' },
+        { label: 'Convert hub', path: '/convert', icon: 'fa-solid fa-arrows-rotate', description: 'All conversion modes' },
+        { label: 'Recent documents', path: '/recent', icon: 'fa-solid fa-clock-rotate-left', description: 'Locally stored files' },
+        { label: 'Settings', path: '/settings', icon: 'fa-solid fa-gear', description: 'Theme and privacy settings' },
+        { label: 'Help', path: '/help', icon: 'fa-solid fa-circle-question', description: 'Guides and FAQ' },
       ],
     },
   ];
@@ -198,7 +170,7 @@ export class HeaderComponent {
 
   openPdf(): void {
     this.closeAllMenus();
-    void this.router.navigate(['/editor']);
+    void this.router.navigate(['/edit-pdf']);
   }
 }
 

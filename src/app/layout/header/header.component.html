@@ -9,33 +9,6 @@
     <!-- Desktop Navigation Bar -->
     <nav class="pf-nav-primary" aria-label="Primary navigation">
       <ul class="pf-nav-primary__list">
-        <!-- Direct Link: Home -->
-        <li class="pf-nav-primary__item">
-          <a
-            class="pf-nav__link"
-            routerLink="/"
-            routerLinkActive="pf-nav__link--active"
-            [routerLinkActiveOptions]="{ exact: true }"
-            (click)="closeAllMenus()"
-          >
-            <i class="pf-nav__icon fa-solid fa-house"></i>
-            <span>Home</span>
-          </a>
-        </li>
-
-        <!-- Direct Link: Editor -->
-        <li class="pf-nav-primary__item">
-          <a
-            class="pf-nav__link"
-            routerLink="/editor"
-            routerLinkActive="pf-nav__link--active"
-            (click)="closeAllMenus()"
-          >
-            <i class="pf-nav__icon fa-solid fa-pen-to-square"></i>
-            <span>Editor</span>
-          </a>
-        </li>
-
         <!-- Category Dropdown Menus: Organize, Optimize, Security, More -->
         @for (cat of categoryMenus; track cat.id) {
           <li class="pf-nav-dropdown" [class.pf-nav-dropdown--open]="isOpen(cat.id)">
@@ -139,14 +112,6 @@
     <div class="pf-mobile-drawer">
       <div class="pf-container pf-mobile-drawer__content">
         <div class="pf-mobile-nav__direct">
-          <a class="pf-mobile-nav__link" routerLink="/" (click)="closeAllMenus()">
-            <i class="fa-solid fa-house"></i>
-            <span>Home</span>
-          </a>
-          <a class="pf-mobile-nav__link" routerLink="/editor" (click)="closeAllMenus()">
-            <i class="fa-solid fa-pen-to-square"></i>
-            <span>PDF Editor</span>
-          </a>
           <a class="pf-mobile-nav__link" routerLink="/tools" (click)="closeAllMenus()">
             <i class="fa-solid fa-toolbox"></i>
             <span>All Tools Directory</span>

@@ -18,9 +18,10 @@ import { BreadcrumbsComponent } from '../../shared/components/breadcrumbs/breadc
 import { ToolSeoContentComponent } from '../../shared/components/tool-seo-content/tool-seo-content.component';
 import { SeoService } from '../../core/services/seo/seo.service';
 import { SEO_CONFIGS } from '../../core/constants/seo-data';
+import { toolSeo } from '../../core/constants/tool-seo';
 
 export interface SplitResult {
-  readonly mode: 'every' | 'extract';
+  readonly mode: 'every' | 'extract' | 'remove';
   readonly count: number;
   readonly zipBlob?: Blob;
   readonly zipFilename?: string;
@@ -53,11 +54,25 @@ export class SplitComponent implements OnInit, OnDestroy {
   private readonly toasts = inject(ToastService);
   private readonly seo = inject(SeoService);
 
-  readonly seoConfig = SEO_CONFIGS['split'];
+  readonly seoConfig = computed(() => {
+    if (this.mode() === 'remove') return toolSeo('remove-pages');
+    if (this.mode() === 'extract') return toolSeo('extract-pages');
+    return SEO_CONFIGS['split'];
+  });
+  readonly pageTitle = computed(() => {
+    if (this.mode() === 'remove') return 'Remove PDF pages';
+    return 'Split & Extract PDF';
+  });
+  readonly pageSubtitle = computed(() => {
+    if (this.mode() === 'remove') {
+      return 'Select the pages you want to delete and keep the rest of the document.';
+    }
+    return 'Preview pages live, select pages to extract into a new document, or split into separate files.';
+  });
 
   readonly cardGrid = viewChild<PdfCardGridComponent>('cardGrid');
 
-  readonly mode = signal<'extract' | 'every'>('extract');
+  readonly mode = signal<'extract' | 'every' | 'remove'>('extract');
   readonly range = signal('1-3, 5');
   readonly loadedFile = signal<LoadedFile | null>(null);
   readonly pageCount = signal<number>(0);
@@ -87,20 +102,31 @@ export class SplitComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.seo.updatePage(this.seoConfig);
+    const routeMode = this.route.snapshot.data['mode'];
+    if (routeMode === 'remove' || routeMode === 'every' || routeMode === 'extract') {
+      this.mode.set(routeMode);
+    }
+    this.seo.updatePage(this.seoConfig());
     this.route.queryParams.subscribe((params) => {
       if (params['mode'] === 'every') {
         this.mode.set('every');
-      } else {
+      } else if (params['mode'] === 'remove') {
+        this.mode.set('remove');
+      } else if (params['mode'] === 'extract') {
         this.mode.set('extract');
       }
     });
   }
 
-  setMode(m: 'extract' | 'every'): void {
+  setMode(m: 'extract' | 'every' | 'remove'): void {
     this.mode.set(m);
+    if (m === 'remove' && this.selectedPages().length >= this.pageCount()) {
+      this.selectedPages.set([]);
+      this.range.set('');
+    }
     this.splitResult.set(null);
     this.showConfirmExportModal.set(false);
+    this.seo.updatePage(this.seoConfig());
   }
 
   toggleLivePreview(): void {
@@ -127,11 +153,16 @@ export class SplitComponent implements OnInit, OnDestroy {
       this.docUrl.set(newUrl);
       this.currentPreviewPage.set(1);
 
-      // Default selection to first half or first 3 pages
-      const initialCount = Math.min(count, 3);
-      const initial = Array.from({ length: initialCount }, (_, i) => i + 1);
-      this.selectedPages.set(initial);
-      this.syncRangeFromSelectedPages();
+      // Pre-select first 3 pages for extract/split; start empty for remove to avoid accidental deletion
+      if (this.mode() === 'remove') {
+        this.selectedPages.set([]);
+        this.range.set('');
+      } else {
+        const initialCount = Math.min(count, 3);
+        const initial = Array.from({ length: initialCount }, (_, i) => i + 1);
+        this.selectedPages.set(initial);
+        this.syncRangeFromSelectedPages();
+      }
 
       this.toasts.info(`Loaded "${file.name}" (${count} pages)`);
     } catch (err) {
@@ -307,6 +338,14 @@ export class SplitComponent implements OnInit, OnDestroy {
       this.toasts.warning('Please select at least one page to extract.');
       return;
     }
+    if (mode === 'remove' && this.selectedPages().length === 0) {
+      this.toasts.warning('Select at least one page to remove.');
+      return;
+    }
+    if (mode === 'remove' && this.selectedPages().length >= total) {
+      this.toasts.warning('At least one page must remain in the document.');
+      return;
+    }
 
     // If user chooses Split Every Page without ZIP, prompt confirmation modal first
     if (mode === 'every' && !this.downloadAsZip()) {
@@ -343,6 +382,12 @@ export class SplitComponent implements OnInit, OnDestroy {
 
     if (mode === 'every') {
       ranges = Array.from({ length: total }, (_, i) => [i]);
+    } else if (mode === 'remove') {
+      const selected = new Set(this.selectedPages());
+      const keep = Array.from({ length: total }, (_, i) => i + 1)
+        .filter((page) => !selected.has(page))
+        .map((page) => page - 1);
+      ranges = [keep];
     } else {
       const selected = this.selectedPages();
       if (selected.length === 0) {
@@ -374,9 +419,12 @@ export class SplitComponent implements OnInit, OnDestroy {
         ) as ArrayBuffer;
         const blob = new Blob([splitBytes as BlobPart], { type: 'application/pdf' });
 
-        const name = mode === 'every'
-          ? `${baseName}-page-${i + 1}.pdf`
-          : `${baseName}-extracted.pdf`;
+        const name =
+          mode === 'every'
+            ? `${baseName}-page-${i + 1}.pdf`
+            : mode === 'remove'
+              ? `${baseName}-pages-removed.pdf`
+              : `${baseName}-extracted.pdf`;
 
         individualFiles.push({ name, blob, data });
       }
@@ -408,6 +456,8 @@ export class SplitComponent implements OnInit, OnDestroy {
 
       if (mode === 'extract') {
         this.toasts.success('Pages extracted successfully! Ready for download.');
+      } else if (mode === 'remove') {
+        this.toasts.success('Selected pages removed successfully! Ready for download.');
       } else if (results.length > 1 && zipBlob && zipFilename) {
         this.toasts.success(`Document split into ${results.length} files and packaged as ZIP! Ready for download.`);
       } else {
@@ -484,7 +534,7 @@ export class SplitComponent implements OnInit, OnDestroy {
 
     this.fileService.setCurrent([loaded]);
     this.toasts.info('Opening document in PDF Editor…');
-    await this.router.navigate(['/editor']);
+    await this.router.navigate(['/edit-pdf']);
   }
 
   resetForAnother(): void {

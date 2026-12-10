@@ -1,0 +1,100 @@
+<section class="tool-page">
+  <div class="pf-container">
+    <app-breadcrumbs [items]="config().breadcrumbs"></app-breadcrumbs>
+
+    <header class="tool-header">
+      <div class="tool-header__title-row">
+        <h1 class="tool-header__title">{{ config().heading }}</h1>
+        <span class="tool-cat-pill" [ngClass]="'tool-cat-pill--' + accent()">
+          <i class="fa-solid fa-shield-halved"></i>
+          <span>{{ accentLabel() }}</span>
+        </span>
+      </div>
+      <p class="tool-header__subtitle">{{ config().subHeading }}</p>
+    </header>
+
+    <div class="tool-page__body">
+      @if (!file()) {
+        <div class="pf-landing">
+          <div class="pf-landing-card">
+            <div class="pf-landing-badge" [ngClass]="'pf-landing-badge--' + accent()">
+              <i class="fa-solid fa-file-pdf"></i>
+            </div>
+            <h2 class="pf-landing-title">
+              {{ landingTitle() || config().heading }}
+            </h2>
+            <p class="pf-landing-subtitle">
+              {{ landingSubtitle() || config().subHeading }}
+            </p>
+
+            <div class="pf-landing-dropzone">
+              <app-file-dropzone
+                [multiple]="multiple()"
+                [accept]="accept()"
+                [fileKind]="fileKind()"
+                [guardUnsaved]="guardUnsaved()"
+                [label]="fileKind() === 'image' ? 'Tap to choose or drop images' : fileKind() === 'raw' ? 'Tap to choose or drop a document' : 'Tap to choose or drop a PDF'"
+                (filesLoaded)="onFilesLoaded($event)"
+              />
+            </div>
+
+            @if (showPrivacy()) {
+              <div class="pf-landing-privacy">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span><strong>100% Private</strong> · Files never leave your device.</span>
+              </div>
+            }
+
+            @if (features().length) {
+              <div class="pf-landing-features">
+                @for (feature of features(); track feature.text) {
+                  <span class="pf-feat-pill">
+                    <i [ngClass]="feature.icon"></i> {{ feature.text }}
+                  </span>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="tool-shell__filebar">
+          <div class="tool-shell__file">
+            <i
+              class="fa-solid"
+              [class.fa-file-pdf]="fileKind() === 'pdf'"
+              [class.fa-file-image]="fileKind() === 'image'"
+              [class.fa-file-lines]="fileKind() === 'raw'"
+            ></i>
+            <div>
+              <strong>{{ file()!.name }}</strong>
+              <span>{{ formatBytes(file()!.sizeBytes) }}</span>
+            </div>
+          </div>
+          <button type="button" class="pf-btn pf-btn--ghost pf-btn--sm" (click)="onClear()">
+            <i class="fa-solid fa-xmark"></i>
+            <span>Change file</span>
+          </button>
+        </div>
+
+        <div class="tool-shell__workspace">
+          <ng-content select="[toolForm]"></ng-content>
+        </div>
+
+        <div class="tool-shell__actions">
+          <ng-content select="[toolActions]"></ng-content>
+        </div>
+      }
+    </div>
+
+    @if (showPrivacy()) {
+      <p class="tool-page__privacy text-center">
+        <i class="fa-solid fa-lock"></i>
+        Files never leave your device. All processing runs locally in your browser.
+      </p>
+    }
+
+    @if (showSeo()) {
+      <app-tool-seo-content [config]="config()"></app-tool-seo-content>
+    }
+  </div>
+</section>

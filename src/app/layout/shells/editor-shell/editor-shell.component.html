@@ -37,7 +37,7 @@
           [routerLink]="item.path"
           (click)="onNavClick($event, item.path)"
           routerLinkActive="editor-shell__nav-link--active"
-          [routerLinkActiveOptions]="{ exact: item.path === '/editor' || item.path === '/' }"
+          [routerLinkActiveOptions]="{ exact: item.path === '/edit-pdf' || item.path === '/' }"
         >
           {{ item.label }}
         </a>

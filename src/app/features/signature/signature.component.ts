@@ -16,7 +16,7 @@ import { ToolSeoContentComponent } from '../../shared/components/tool-seo-conten
 import { DownloadService } from '../../core/services/download/download.service';
 import { ToastService } from '../../core/services/toast.service';
 import { SeoService } from '../../core/services/seo/seo.service';
-import { SEO_CONFIGS } from '../../core/constants/seo-data';
+import { toolSeo } from '../../core/constants/tool-seo';
 import { LoadedFile } from '../../core/models/file.models';
 import {
   PendingSignature,
@@ -44,7 +44,7 @@ export class SignatureComponent {
   private readonly seo = inject(SeoService);
   private readonly handoff = inject(SignatureHandoffService);
 
-  readonly seoConfig = SEO_CONFIGS['signature'];
+  readonly seoConfig = toolSeo('sign');
 
   readonly tab = signal<'draw' | 'type' | 'upload'>('draw');
 
@@ -192,7 +192,7 @@ export class SignatureComponent {
       }
     }
 
-    await this.router.navigate(['/editor']);
+    await this.router.navigate(['/edit-pdf']);
   }
 
   private getSignatureDimensions(

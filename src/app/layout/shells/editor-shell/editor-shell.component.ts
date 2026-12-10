@@ -80,7 +80,7 @@ export class EditorShellComponent implements OnInit {
 
   readonly editorNav: EditorNavItem[] = [
     { label: 'Home', path: '/' },
-    { label: 'Edit', path: '/editor' },
+    { label: 'Edit', path: '/edit-pdf' },
     { label: 'Tools', path: '/tools' },
     { label: 'Setting', path: '/settings' },
   ];
@@ -278,7 +278,7 @@ export class EditorShellComponent implements OnInit {
   }
 
   async onNavClick(event: MouseEvent, path: string): Promise<void> {
-    if (path === '/editor') {
+    if (path === '/edit-pdf') {
       return;
     }
     if (this.state.modified()) {

@@ -1,10 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
-import { TOOL_CATEGORIES, ToolCard } from '../../core/constants/tools';
 import { FileService } from '../../core/services/file/file.service';
 import { LoadedFile } from '../../core/models/file.models';
 import { FileDropzoneComponent } from '../../shared/components/dropzone/file-dropzone.component';
+import { ToolCatalogComponent } from '../../shared/components/tool-catalog/tool-catalog.component';
 
 import { SeoService } from '../../core/services/seo/seo.service';
 import { SEO_CONFIGS } from '../../core/constants/seo-data';
@@ -12,7 +12,7 @@ import { SEO_CONFIGS } from '../../core/constants/seo-data';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, NgClass, FileDropzoneComponent],
+  imports: [RouterLink, NgClass, FileDropzoneComponent, ToolCatalogComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
@@ -20,7 +20,6 @@ export class HomeComponent {
   private readonly router = inject(Router);
   private readonly files = inject(FileService);
   private readonly seo = inject(SeoService);
-  readonly categories = TOOL_CATEGORIES;
   readonly homeFaqs = SEO_CONFIGS['home'].faqs || [];
 
   constructor() {
@@ -32,57 +31,6 @@ export class HomeComponent {
     { value: '0 Bytes', label: 'Uploaded to Any Server' },
     { value: '< 15ms', label: 'Local Tool Latency' },
     { value: 'Free Forever', label: 'No Limits or Subscriptions' },
-  ];
-
-  readonly featuredTools: ToolCard[] = [
-    {
-      title: 'PDF Editor',
-      description: 'Add text, shapes, freehand annotations, signatures, and images with real-time vector canvas.',
-      icon: 'fa-solid fa-pen-to-square',
-      path: '/editor',
-      badge: 'All-in-One',
-      category: 'edit',
-    },
-    {
-      title: 'Merge PDF',
-      description: 'Combine multiple PDF documents into a clean, unified document with easy visual reordering.',
-      icon: 'fa-solid fa-object-group',
-      path: '/merge',
-      badge: 'Batch',
-      category: 'organize',
-    },
-    {
-      title: 'Compress PDF',
-      description: 'Dramatically reduce PDF file size with honest, local browser compression algorithms.',
-      icon: 'fa-solid fa-compress',
-      path: '/compress',
-      badge: 'Up to 80%',
-      category: 'optimize',
-    },
-    {
-      title: 'Add Signature',
-      description: 'Draw, type, or upload verifiable digital signatures and place them anywhere on your pages.',
-      icon: 'fa-solid fa-signature',
-      path: '/signature',
-      badge: 'Verified',
-      category: 'edit',
-    },
-    {
-      title: 'Split PDF',
-      description: 'Extract specific page ranges or burst all pages into standalone files in seconds.',
-      icon: 'fa-solid fa-scissors',
-      path: '/split',
-      badge: 'Precision',
-      category: 'organize',
-    },
-    {
-      title: 'Verify & Forensics',
-      description: 'Validate cryptographic signatures, detect tampering, and inspect revision history.',
-      icon: 'fa-solid fa-shield-halved',
-      path: '/security/verify',
-      badge: 'Forensics',
-      category: 'security',
-    },
   ];
 
   readonly pillars = [
@@ -149,7 +97,7 @@ export class HomeComponent {
 
   onFilesLoaded(loaded: LoadedFile[]): void {
     if (loaded.length) {
-      void this.router.navigate(['/editor']);
+      void this.router.navigate(['/edit-pdf']);
     }
   }
 }

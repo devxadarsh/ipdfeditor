@@ -1,14 +1,24 @@
 import { Injectable, signal } from '@angular/core';
 
+export interface DialogMetaItem {
+  readonly label: string;
+  readonly value: string;
+}
+
 export interface DialogConfig {
   readonly title: string;
   readonly message: string;
   readonly confirmLabel?: string;
   readonly cancelLabel?: string;
   readonly secondaryLabel?: string;
+  readonly confirmIcon?: string;
   readonly destructive?: boolean;
   readonly input?: 'none' | 'password' | 'text';
   readonly inputLabel?: string;
+  readonly inputPlaceholder?: string;
+  readonly initialValue?: string;
+  readonly metaItems?: ReadonlyArray<DialogMetaItem>;
+  readonly privacyNote?: string;
 }
 
 export interface DialogResult {
@@ -30,13 +40,17 @@ export class DialogService {
   readonly active = this._active.asReadonly();
 
   confirm(config: DialogConfig): Promise<DialogResult> {
+    const previous = this._active();
+    if (previous) {
+      previous.resolve({ confirmed: false, value: previous.value });
+    }
     return new Promise<DialogResult>((resolve) => {
       const id = ++this.seq;
       this._active.set({
         ...config,
         id,
         resolve,
-        value: '',
+        value: config.initialValue ?? '',
         confirmLabel: config.confirmLabel ?? 'Confirm',
         cancelLabel: config.cancelLabel ?? 'Cancel',
         input: config.input ?? 'none',

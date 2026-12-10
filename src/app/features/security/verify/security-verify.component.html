@@ -10,10 +10,10 @@
 
       <!-- Centered Security Subnavigation Tabs -->
       <nav class="security-nav-tabs">
-        <a routerLink="/security/protect" routerLinkActive="sec-tab--active" class="sec-tab">
+        <a routerLink="/protect-pdf" routerLinkActive="sec-tab--active" class="sec-tab">
           <i class="fa-solid fa-lock"></i> Protect
         </a>
-        <a routerLink="/security/unlock" routerLinkActive="sec-tab--active" class="sec-tab">
+        <a routerLink="/unlock-pdf" routerLinkActive="sec-tab--active" class="sec-tab">
           <i class="fa-solid fa-lock-open"></i> Unlock
         </a>
         <a routerLink="/security/verify" routerLinkActive="sec-tab--active" class="sec-tab">
@@ -73,7 +73,7 @@
         </div>
       } @else {
         <div class="security-verify-workspace mx-auto" style="max-width: 880px;">
-          <div class="d-flex align-items-center justify-content-between p-3 mb-4 bg-white border rounded">
+          <div class="d-flex align-items-center justify-content-between p-3 mb-4 pf-card rounded">
           <div class="d-flex align-items-center gap-3">
             <i class="fa-solid fa-file-pdf text-danger fs-3"></i>
             <div>
@@ -156,7 +156,7 @@
               <!-- List of signatures -->
               <div class="d-flex flex-column gap-3">
                 @for (sig of signatureResult()!.signatures; track $index) {
-                  <div class="sig-card border rounded p-3 bg-white">
+                  <div class="sig-card pf-card rounded p-3">
                     <div class="d-flex justify-content-between align-items-start mb-2">
                       <div class="d-flex align-items-center gap-2">
                         <i class="fa-solid fa-certificate text-primary fs-4"></i>
@@ -214,7 +214,7 @@
                       }
                     </div>
 
-                    <div class="p-2 rounded bg-light border font-monospace small text-break">
+                    <div class="p-2 rounded bg-body-tertiary border font-monospace small text-break">
                       <span class="text-muted d-block small">
                         {{ sig.integrity === 'valid' ? 'Calculated' : 'Computed' }} SHA-256 Digest:
                       </span>
@@ -225,7 +225,7 @@
               </div>
             } @else {
               <!-- No signatures card -->
-              <div class="empty-sig-card text-center p-4 bg-white border rounded">
+              <div class="empty-sig-card text-center p-4 pf-card rounded">
                 <i class="fa-solid fa-file-shield fs-1 text-muted mb-2"></i>
                 <h4>No Digital Signatures Found</h4>
                 <p class="text-muted mb-3">
@@ -271,7 +271,7 @@
             <!-- Forensic Overview -->
             <div class="row g-3 mb-4">
               <div class="col-sm-4">
-                <div class="p-3 bg-white border rounded text-center">
+                <div class="p-3 pf-card rounded text-center">
                   <div class="text-muted small">Total Revisions</div>
                   <div class="fs-3 fw-bold text-primary">{{ forensicsReport()!.revisionCount }}</div>
                   <small class="text-muted">
@@ -280,18 +280,18 @@
                 </div>
               </div>
               <div class="col-sm-4">
-                <div class="p-3 bg-white border rounded text-center">
+                <div class="p-3 pf-card rounded text-center">
                   <div class="text-muted small">PDF Specification</div>
-                  <div class="fs-3 fw-bold text-dark">{{ forensicsReport()!.pdfVersion }}</div>
+                  <div class="fs-3 fw-bold text-body">{{ forensicsReport()!.pdfVersion }}</div>
                   <small class="text-muted">
                     {{ forensicsReport()!.isLinearized ? 'Fast Web View (Linearized)' : 'Standard Encoding' }}
                   </small>
                 </div>
               </div>
               <div class="col-sm-4">
-                <div class="p-3 bg-white border rounded text-center">
+                <div class="p-3 pf-card rounded text-center">
                   <div class="text-muted small">Total File Size</div>
-                  <div class="fs-3 fw-bold text-dark">{{ formatBytes(forensicsReport()!.totalFileSize) }}</div>
+                  <div class="fs-3 fw-bold text-body">{{ formatBytes(forensicsReport()!.totalFileSize) }}</div>
                   <small class="text-muted">
                     {{ forensicsReport()!.hasTrailingData ? 'Has trailing unreferenced bytes' : 'Clean byte stream' }}
                   </small>
@@ -303,7 +303,7 @@
             <h4 class="fs-6 fw-bold mb-3"><i class="fa-solid fa-list-ol text-primary me-2"></i>Incremental Revision Tree</h4>
             <div class="timeline">
               @for (rev of forensicsReport()!.revisions; track rev.revisionNumber) {
-                <div class="timeline-item p-3 mb-3 bg-white border rounded">
+                <div class="timeline-item p-3 mb-3 pf-card rounded">
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <div class="d-flex align-items-center gap-2">
                       <span class="badge" [class.bg-primary]="rev.isInitialCreation" [class.bg-secondary]="!rev.isInitialCreation">
@@ -339,7 +339,7 @@
 
             <!-- Rollback action -->
             @if (forensicsReport()!.revisionCount > 1) {
-              <div class="mt-4 p-3 bg-light border rounded d-flex justify-content-between align-items-center">
+              <div class="mt-4 p-3 pf-card rounded d-flex justify-content-between align-items-center">
                 <div>
                   <h5 class="fs-6 mb-1">Rollback to Revision 1</h5>
                   <p class="text-muted small mb-0">Extract the original pristine document before any incremental modifications were saved.</p>

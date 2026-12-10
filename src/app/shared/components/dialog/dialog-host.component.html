@@ -1,4 +1,4 @@
-@if (hasDialog) {
+@if (active(); as dialog) {
   <div
     class="pf-dialog-overlay"
     role="presentation"
@@ -8,20 +8,44 @@
       class="pf-dialog"
       role="dialog"
       aria-modal="true"
-      [attr.aria-labelledby]="'dialog-title'"
+      aria-labelledby="dialog-title"
+      aria-describedby="dialog-message"
       (click)="$event.stopPropagation()"
     >
-      <h2 class="pf-dialog__title" id="dialog-title">{{ active()!.title }}</h2>
-      <p class="pf-dialog__message">{{ active()!.message }}</p>
+      <div class="pf-dialog__header">
+        <h2 class="pf-dialog__title" id="dialog-title">{{ dialog.title }}</h2>
+        <button
+          type="button"
+          class="pf-dialog__close"
+          aria-label="Close dialog"
+          (click)="cancel()"
+        >
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
 
-      @if (active()!.input !== 'none') {
+      <p class="pf-dialog__message" id="dialog-message">{{ dialog.message }}</p>
+
+      @if (dialog.metaItems?.length) {
+        <dl class="pf-dialog__meta">
+          @for (item of dialog.metaItems!; track item.label) {
+            <div class="pf-dialog__meta-item">
+              <dt>{{ item.label }}</dt>
+              <dd>{{ item.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
+
+      @if (dialog.input !== 'none') {
         <label class="pf-dialog__field">
-          <span class="pf-label-caps">{{ active()!.inputLabel ?? 'Value' }}</span>
+          <span class="pf-label-caps">{{ dialog.inputLabel ?? 'Value' }}</span>
           <input
             #inputEl
             class="pf-input"
-            [type]="active()!.input === 'password' ? 'password' : 'text'"
-            [value]="active()!.value"
+            [type]="dialog.input === 'password' ? 'password' : 'text'"
+            [value]="dialog.value"
+            [placeholder]="dialog.inputPlaceholder ?? ''"
             (input)="onInput($any($event.target).value)"
             (keydown.enter)="confirm()"
             (keydown.escape)="cancel()"
@@ -29,22 +53,33 @@
         </label>
       }
 
+      @if (dialog.privacyNote) {
+        <div class="pf-dialog__privacy">
+          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+          <span>{{ dialog.privacyNote }}</span>
+        </div>
+      }
+
       <div class="pf-dialog__actions">
         <button class="pf-btn pf-btn--ghost" type="button" (click)="cancel()">
-          {{ active()!.cancelLabel }}
+          {{ dialog.cancelLabel }}
         </button>
-        @if (active()!.secondaryLabel) {
+        @if (dialog.secondaryLabel) {
           <button class="pf-btn pf-btn--ghost" type="button" (click)="secondary()">
-            {{ active()!.secondaryLabel }}
+            {{ dialog.secondaryLabel }}
           </button>
         }
         <button
+          #confirmBtn
           class="pf-btn"
           type="button"
-          [ngClass]="active()!.destructive ? 'pf-btn--danger' : 'pf-btn--primary'"
+          [ngClass]="dialog.destructive ? 'pf-btn--danger' : 'pf-btn--primary'"
           (click)="confirm()"
         >
-          {{ active()!.confirmLabel }}
+          @if (dialog.confirmIcon) {
+            <i [class]="dialog.confirmIcon" aria-hidden="true"></i>
+          }
+          <span>{{ dialog.confirmLabel }}</span>
         </button>
       </div>
     </div>

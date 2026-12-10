@@ -31,13 +31,39 @@ async function run() {
   // Load SEO configs directly from TypeScript constant
   const seoModule = await import('../src/app/core/constants/seo-data.ts');
   const { SEO_CONFIGS, SITE_NAME, SITE_URL, DEFAULT_OG_IMAGE } = seoModule;
+  const { PDF_TOOLS } = await import('../src/app/core/constants/pdf-tools.ts');
 
-  const entries = Object.entries(SEO_CONFIGS);
-  console.log(`📄 Found ${entries.length} SEO-configured routes to pre-generate.`);
+  const entries = [...Object.entries(SEO_CONFIGS)];
+  const knownPaths = new Set(
+    Object.values(SEO_CONFIGS)
+      .map((config) => config.canonicalPath)
+      .filter(Boolean),
+  );
+  for (const tool of PDF_TOOLS) {
+    if (SEO_CONFIGS[tool.id] || knownPaths.has(tool.slug)) continue;
+    entries.push([
+      tool.id,
+      {
+        title: `${tool.title} — ${SITE_NAME}`,
+        metaDescription: `${tool.description} 100% free and private: files stay on your device and are never uploaded.`,
+        canonicalPath: tool.slug,
+      },
+    ]);
+    knownPaths.add(tool.slug);
+  }
+
+  const seenPaths = new Set();
+  const uniqueEntries = entries.filter(([, config]) => {
+    const path = config.canonicalPath || '/';
+    if (seenPaths.has(path)) return false;
+    seenPaths.add(path);
+    return true;
+  });
+  console.log(`📄 Found ${uniqueEntries.length} SEO-configured routes to pre-generate.`);
 
   let generatedCount = 0;
 
-  for (const [key, config] of entries) {
+  for (const [key, config] of uniqueEntries) {
     const rawPath = config.canonicalPath || '/';
     const canonicalPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
     const fullCanonicalUrl = `${SITE_URL}${canonicalPath === '/' ? '/' : canonicalPath}`;
@@ -240,15 +266,15 @@ async function run() {
     bodyFallback += `        <nav style="margin-top: 36px; padding-top: 24px; border-top: 1px solid #e2e8f0;">\n`;
     bodyFallback += `          <h3 style="font-size: 1.1rem; color: #1e293b;">Explore Other Free Client-Side Tools</h3>\n`;
     bodyFallback += `          <ul style="list-style: none; padding-left: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 12px;">\n`;
-    bodyFallback += `            <li><a href="/editor" style="color: #2563eb; text-decoration: none;">PDF Editor</a></li>\n`;
-    bodyFallback += `            <li><a href="/merge" style="color: #2563eb; text-decoration: none;">Merge PDF</a></li>\n`;
-    bodyFallback += `            <li><a href="/split" style="color: #2563eb; text-decoration: none;">Split PDF</a></li>\n`;
-    bodyFallback += `            <li><a href="/compress" style="color: #2563eb; text-decoration: none;">Compress PDF</a></li>\n`;
+    bodyFallback += `            <li><a href="/edit-pdf" style="color: #2563eb; text-decoration: none;">PDF Editor</a></li>\n`;
+    bodyFallback += `            <li><a href="/merge-pdf" style="color: #2563eb; text-decoration: none;">Merge PDF</a></li>\n`;
+    bodyFallback += `            <li><a href="/split-pdf" style="color: #2563eb; text-decoration: none;">Split PDF</a></li>\n`;
+    bodyFallback += `            <li><a href="/compress-pdf" style="color: #2563eb; text-decoration: none;">Compress PDF</a></li>\n`;
     bodyFallback += `            <li><a href="/pdf-to-word" style="color: #2563eb; text-decoration: none;">PDF to Word</a></li>\n`;
     bodyFallback += `            <li><a href="/jpg-to-pdf" style="color: #2563eb; text-decoration: none;">Images to PDF</a></li>\n`;
     bodyFallback += `            <li><a href="/pdf-to-text" style="color: #2563eb; text-decoration: none;">Extract Text (OCR)</a></li>\n`;
-    bodyFallback += `            <li><a href="/security/protect" style="color: #2563eb; text-decoration: none;">Protect PDF</a></li>\n`;
-    bodyFallback += `            <li><a href="/signature" style="color: #2563eb; text-decoration: none;">Signature Studio</a></li>\n`;
+    bodyFallback += `            <li><a href="/protect-pdf" style="color: #2563eb; text-decoration: none;">Protect PDF</a></li>\n`;
+    bodyFallback += `            <li><a href="/sign-pdf" style="color: #2563eb; text-decoration: none;">Signature Studio</a></li>\n`;
     bodyFallback += `            <li><a href="/tools" style="color: #2563eb; text-decoration: none;">All Tools</a></li>\n`;
     bodyFallback += `          </ul>\n`;
     bodyFallback += `        </nav>\n`;

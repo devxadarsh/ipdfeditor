@@ -1,0 +1,81 @@
+<section class="tool-catalog" [class.tool-catalog--compact]="compact()">
+  @if (showHeading()) {
+    <div class="tool-catalog__heading">
+      <span class="tool-catalog__eyebrow">
+        <i class="fa-solid fa-toolbox"></i>
+        Complete PDF toolkit
+      </span>
+      <h2>{{ heading() }}</h2>
+      <p>{{ subheading() }}</p>
+    </div>
+  }
+
+  @if (showSearch()) {
+    <div class="tool-catalog__search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input
+        type="search"
+        [value]="query()"
+        (input)="setQuery($any($event.target).value)"
+        placeholder="Search all PDF tools…"
+        aria-label="Search all PDF tools"
+      />
+      @if (query()) {
+        <button type="button" (click)="setQuery('')" aria-label="Clear search">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      }
+    </div>
+  }
+
+  <div class="tool-catalog__tabs" role="tablist" aria-label="PDF tool categories">
+    @for (tab of tabs(); track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="selectedCategory() === tab.id"
+        [class.is-active]="selectedCategory() === tab.id"
+        (click)="selectCategory(tab.id)"
+      >
+        <i [ngClass]="tab.icon"></i>
+        <span>{{ tab.title }}</span>
+        <em>{{ tab.count }}</em>
+      </button>
+    }
+  </div>
+
+  @if (visibleTools().length) {
+    <div class="tool-catalog__grid">
+      @for (tool of visibleTools(); track tool.id) {
+        <a class="catalog-card" [routerLink]="tool.slug">
+          <div class="catalog-card__top">
+            <span class="catalog-card__icon" [ngClass]="'catalog-card__icon--' + tool.category">
+              <i [ngClass]="tool.icon"></i>
+            </span>
+            @if (tool.badge) {
+              <span class="catalog-card__badge" [ngClass]="{
+                'is-new': tool.badge === 'New',
+                'is-limited': tool.badge === 'Limited' || tool.badge === 'Best-effort'
+              }">{{ tool.badge }}</span>
+            }
+          </div>
+          <h3>{{ tool.title }}</h3>
+          <p>{{ tool.description }}</p>
+          <span class="catalog-card__action">
+            Open tool <i class="fa-solid fa-arrow-right"></i>
+          </span>
+        </a>
+      }
+    </div>
+  } @else {
+    <div class="tool-catalog__empty">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <h3>No tools match your search</h3>
+      <p>Try another keyword or clear the filters.</p>
+      <button type="button" class="pf-btn pf-btn--primary" (click)="clearFilters()">
+        <i class="fa-solid fa-rotate-left"></i>
+        <span>Clear filters</span>
+      </button>
+    </div>
+  }
+</section>

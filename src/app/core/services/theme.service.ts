@@ -41,6 +41,7 @@ export class ThemeService {
           : 'light'
         : theme;
     document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-bs-theme', resolved);
     localStorage.setItem(THEME_KEY, theme);
   }
 

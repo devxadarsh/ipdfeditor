@@ -1,0 +1,143 @@
+<section class="tool-page">
+  <div class="pf-container">
+    <app-breadcrumbs [items]="config.breadcrumbs"></app-breadcrumbs>
+
+    <header class="tool-header">
+      <div class="tool-header__title-row">
+        <h1 class="tool-header__title">{{ config.heading }}</h1>
+        <span class="tool-cat-pill tool-cat-pill--organize">
+          <i class="fa-solid fa-camera"></i>
+          <span>Organize Suite</span>
+        </span>
+      </div>
+      <p class="tool-header__subtitle">{{ config.subHeading }}</p>
+    </header>
+
+    <div class="scan-layout">
+      <div class="scan-capture">
+        <div class="scan-video-wrap" [class.scan-video-wrap--hidden]="!cameraActive()">
+          <video #video playsinline muted></video>
+        </div>
+
+        @if (!cameraActive()) {
+          <div class="scan-camera-placeholder">
+            <i class="fa-solid fa-camera"></i>
+            <h2>Camera scanning</h2>
+            <p>Use your device camera to capture document pages. Camera frames are processed locally. Camera access requires HTTPS or localhost.</p>
+            <button type="button" class="pf-btn pf-btn--primary" (click)="enableCamera()">
+              <i class="fa-solid fa-video"></i>
+              <span>Enable camera</span>
+            </button>
+            @if (cameraError()) {
+              <p class="pf-tool-warning">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span>{{ cameraError() }}</span>
+              </p>
+            }
+          </div>
+        } @else {
+          <div class="scan-capture-actions">
+            <button type="button" class="pf-btn pf-btn--primary" (click)="capture()">
+              <i class="fa-solid fa-camera"></i>
+              <span>Capture page</span>
+            </button>
+            <button type="button" class="pf-btn pf-btn--ghost" (click)="stopCamera()">
+              <i class="fa-solid fa-video-slash"></i>
+              <span>Stop camera</span>
+            </button>
+          </div>
+        }
+
+        <div class="pf-tool-checks">
+          <label>
+            <input type="checkbox" [checked]="grayscale()" (change)="grayscale.set(!grayscale())" />
+            Apply grayscale document filter
+          </label>
+        </div>
+
+        <label class="pf-tool-field">
+          <span>Or upload photos</span>
+          <input type="file" accept="image/png,image/jpeg" multiple (change)="onUpload($event)" />
+        </label>
+      </div>
+
+      <div class="scan-pages">
+        <div class="scan-pages__head">
+          <h2>Captured pages ({{ pages().length }})</h2>
+          @if (pages().length) {
+            <button type="button" class="pf-btn pf-btn--ghost pf-btn--sm" (click)="clearPages()">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>Clear all</span>
+            </button>
+          }
+        </div>
+
+        @if (pages().length) {
+          <div class="scan-grid">
+            @for (page of pages(); track page.id; let index = $index) {
+              <article class="scan-card">
+                <img [src]="page.dataUrl" [alt]="'Captured page ' + (index + 1)" />
+                <span class="scan-card__index">{{ index + 1 }}</span>
+                <div class="scan-card__actions">
+                  <button
+                    type="button"
+                    title="Move left"
+                    [attr.aria-label]="'Move page ' + (index + 1) + ' left'"
+                    [disabled]="index === 0"
+                    (click)="movePage(index, -1)"
+                  >
+                    <i class="fa-solid fa-arrow-left"></i>
+                  </button>
+                  <button
+                    type="button"
+                    title="Move right"
+                    [attr.aria-label]="'Move page ' + (index + 1) + ' right'"
+                    [disabled]="index === pages().length - 1"
+                    (click)="movePage(index, 1)"
+                  >
+                    <i class="fa-solid fa-arrow-right"></i>
+                  </button>
+                  <button
+                    type="button"
+                    title="Delete page"
+                    [attr.aria-label]="'Delete page ' + (index + 1)"
+                    (click)="removePage(page.id)"
+                  >
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="scan-empty">
+            <i class="fa-solid fa-images"></i>
+            <p>Captured pages appear here. You can also upload photos without using the camera.</p>
+          </div>
+        }
+
+        <button
+          type="button"
+          class="pf-btn pf-btn--primary scan-build"
+          [disabled]="busy() || !pages().length"
+          (click)="buildPdf()"
+        >
+          @if (busy()) {
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            <span>Building PDF…</span>
+          } @else {
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>Create PDF from {{ pages().length }} page{{ pages().length === 1 ? '' : 's' }}</span>
+          }
+        </button>
+      </div>
+    </div>
+
+    <p class="tool-page__privacy text-center">
+      <i class="fa-solid fa-lock"></i>
+      Camera frames and images stay on your device. Nothing is uploaded.
+    </p>
+
+    <app-tool-seo-content [config]="config"></app-tool-seo-content>
+  </div>
+</section>

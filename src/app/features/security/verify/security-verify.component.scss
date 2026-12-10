@@ -37,22 +37,26 @@
   gap: 16px;
   padding: 16px 20px;
   border-radius: var(--pf-radius, 8px);
-  border: 1px solid var(--pf-outline-variant, #e5e7eb);
-  background: #ffffff;
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-card-bg);
+  color: var(--pf-on-surface);
 
   &--valid {
-    border-color: #86efac;
-    background: #f0fdf4;
+    border-color: var(--pf-success);
+    background: var(--pf-success-container);
+    color: var(--pf-on-surface);
   }
 
   &--tampered {
-    border-color: #fca5a5;
-    background: #fef2f2;
+    border-color: var(--pf-error);
+    background: var(--pf-error-container);
+    color: var(--pf-on-error-container);
   }
 
   &--unsupported {
-    border-color: #fcd34d;
-    background: #fffbeb;
+    border-color: var(--pf-warning);
+    background: var(--pf-warning-container);
+    color: var(--pf-on-surface);
   }
 }
 

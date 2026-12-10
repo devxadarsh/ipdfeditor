@@ -1,0 +1,181 @@
+<app-tool-shell
+  [config]="config"
+  [file]="file()"
+  accent="edit"
+  accentLabel="Edit Suite"
+  landingTitle="Add a watermark to your PDF"
+  landingSubtitle="Stamp text or an image with custom opacity, angle and position. All processing stays local."
+  [features]="[
+    { icon: 'fa-solid fa-droplet', text: 'Text or image' },
+    { icon: 'fa-solid fa-sliders', text: 'Opacity & angle' },
+    { icon: 'fa-solid fa-table-cells', text: 'Tile or position' }
+  ]"
+  (filesLoaded)="onFileLoaded($event)"
+  (clearFile)="clearFile()"
+>
+  <div toolForm class="pf-preview-workspace" [class.pf-preview-workspace--with-preview]="showPreview()">
+    <div class="pf-tool-form">
+      <div class="pf-preview-toggle-bar">
+        <div class="pf-preview-toggle-bar__copy">
+          <strong>Live PDF preview</strong>
+          <span>Inspect how your watermark looks across pages before applying</span>
+        </div>
+        <button
+          type="button"
+          class="pf-btn pf-btn--sm"
+          [class.pf-btn--primary]="showPreview()"
+          [class.pf-btn--outline]="!showPreview()"
+          [attr.aria-pressed]="showPreview()"
+          (click)="togglePreview()"
+        >
+          <i class="fa-solid" [class.fa-eye]="showPreview()" [class.fa-eye-slash]="!showPreview()"></i>
+          <span>{{ showPreview() ? 'Preview On' : 'Show Preview' }}</span>
+        </button>
+      </div>
+
+      <div class="pf-tool-grid">
+        <div class="pf-tool-field">
+          <span>Watermark type</span>
+          <div class="pf-tool-seg">
+            <button type="button" [class.is-active]="kind() === 'text'" (click)="kind.set('text')">
+              <i class="fa-solid fa-font"></i> Text
+            </button>
+            <button type="button" [class.is-active]="kind() === 'image'" (click)="kind.set('image')">
+              <i class="fa-solid fa-image"></i> Image
+            </button>
+          </div>
+        </div>
+
+        @if (kind() === 'text') {
+          <label class="pf-tool-field">
+            <span>Watermark text</span>
+            <input
+              type="text"
+              [value]="text()"
+              (input)="text.set($any($event.target).value)"
+              placeholder="CONFIDENTIAL"
+              maxlength="80"
+            />
+          </label>
+        } @else {
+          <label class="pf-tool-field">
+            <span>Watermark image</span>
+            <input type="file" accept="image/png,image/jpeg" (change)="onImageSelected($event)" />
+            @if (imageName()) {
+              <small class="pf-tool-note">
+                <i class="fa-solid fa-check"></i> {{ imageName() }}
+              </small>
+            }
+          </label>
+        }
+
+        <label class="pf-tool-field">
+          <span>{{ kind() === 'image' ? 'Image scale' : 'Font size' }} ({{ fontSize() }})</span>
+          <input
+            type="range"
+            min="8"
+            max="120"
+            step="2"
+            [value]="fontSize()"
+            (input)="fontSize.set(+$any($event.target).value)"
+          />
+        </label>
+
+        <label class="pf-tool-field">
+          <span>Opacity ({{ opacity() }}%)</span>
+          <input
+            type="range"
+            min="5"
+            max="100"
+            step="5"
+            [value]="opacity()"
+            (input)="opacity.set(+$any($event.target).value)"
+          />
+        </label>
+
+        <label class="pf-tool-field">
+          <span>Rotation ({{ rotation() }}°)</span>
+          <input
+            type="range"
+            min="-90"
+            max="90"
+            step="5"
+            [value]="rotation()"
+            (input)="rotation.set(+$any($event.target).value)"
+          />
+        </label>
+
+        <label class="pf-tool-field">
+          <span>Position</span>
+          <select [value]="position()" (change)="position.set($any($event.target).value)">
+            <option value="middle-center">Center</option>
+            <option value="tile">Tile across page</option>
+            <option value="top-left">Top left</option>
+            <option value="top-center">Top center</option>
+            <option value="top-right">Top right</option>
+            <option value="middle-left">Middle left</option>
+            <option value="middle-right">Middle right</option>
+            <option value="bottom-left">Bottom left</option>
+            <option value="bottom-center">Bottom center</option>
+            <option value="bottom-right">Bottom right</option>
+          </select>
+        </label>
+
+        @if (kind() === 'text') {
+          <label class="pf-tool-field">
+            <span>Color</span>
+            <input type="color" [value]="color()" (input)="color.set($any($event.target).value)" />
+          </label>
+        }
+      </div>
+
+      <label class="pf-tool-field">
+        <span>Pages (leave blank for all)</span>
+        <input
+          type="text"
+          [value]="range()"
+          (input)="range.set($any($event.target).value)"
+          placeholder="e.g. 1-3, 5"
+        />
+      </label>
+
+      <div class="pf-tool-note">
+        <i class="fa-solid fa-circle-info"></i>
+        <span>{{ pageCount() }} pages detected. Watermarks are drawn as a new PDF layer, so the original page content stays intact.</span>
+      </div>
+    </div>
+
+    <app-pdf-page-preview
+      [file]="file()"
+      [pageSizes]="pageSizes()"
+      [showPreview]="showPreview()"
+      [(currentPage)]="previewPage"
+      title="Page Preview"
+      [included]="previewPageIncluded()"
+      includedLabel="Watermark applied"
+      excludedLabel="Skipped by range"
+      [firstMatchingPage]="firstMatchingPage()"
+      [excludedHint]="'Page ' + previewPage() + ' is outside the page range (' + range().trim() + ').'"
+      [emptyRangeWarning]="hasEmptyCustomRange() ? 'The entered page range does not match any page in this document.' : ''"
+      [extraHint]="kind() === 'image' && !imageBytes() ? 'Select a PNG or JPEG image to preview it on the PDF page.' : ''"
+      [overlayPainter]="overlayPainter()"
+    ></app-pdf-page-preview>
+  </div>
+
+  <div toolActions>
+    <button
+      type="button"
+      class="pf-btn pf-btn--primary"
+      [disabled]="busy() || (kind() === 'image' && !imageBytes())"
+      (click)="apply()"
+    >
+      @if (busy()) {
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        <span>Applying…</span>
+      } @else {
+        <i class="fa-solid fa-droplet"></i>
+        <span>Apply watermark</span>
+      }
+    </button>
+  </div>
+</app-tool-shell>

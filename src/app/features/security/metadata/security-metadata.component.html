@@ -10,10 +10,10 @@
 
       <!-- Centered Security Subnavigation Tabs -->
       <nav class="security-nav-tabs">
-        <a routerLink="/security/protect" routerLinkActive="sec-tab--active" class="sec-tab">
+        <a routerLink="/protect-pdf" routerLinkActive="sec-tab--active" class="sec-tab">
           <i class="fa-solid fa-lock"></i> Protect
         </a>
-        <a routerLink="/security/unlock" routerLinkActive="sec-tab--active" class="sec-tab">
+        <a routerLink="/unlock-pdf" routerLinkActive="sec-tab--active" class="sec-tab">
           <i class="fa-solid fa-lock-open"></i> Unlock
         </a>
         <a routerLink="/security/verify" routerLinkActive="sec-tab--active" class="sec-tab">
@@ -73,7 +73,7 @@
         </div>
       } @else {
         <div class="security-metadata-workspace mx-auto" style="max-width: 1040px;">
-          <div class="d-flex align-items-center justify-content-between p-3 mb-4 bg-white border rounded">
+          <div class="d-flex align-items-center justify-content-between p-3 mb-4 pf-card rounded">
           <div class="d-flex align-items-center gap-3">
             <i class="fa-solid fa-file-pdf text-danger fs-3"></i>
             <div>
@@ -95,7 +95,7 @@
           <div class="row g-4 my-2">
             <!-- Left Column: Editable Metadata Form -->
             <div class="col-lg-7">
-              <div class="p-4 bg-white border rounded">
+              <div class="p-4 pf-card rounded">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                   <div class="d-flex align-items-center gap-2">
                     <h3 class="fs-6 fw-bold mb-0">
@@ -104,7 +104,7 @@
                     @if (isModifiedFromInitial()) {
                       <span class="badge bg-warning text-dark" style="font-size: 11px;">Modified</span>
                     } @else {
-                      <span class="badge bg-light text-muted border" style="font-size: 11px;">Original</span>
+                      <span class="badge bg-body-secondary text-body-secondary border" style="font-size: 11px;">Original</span>
                     }
                   </div>
 
@@ -308,7 +308,7 @@
 
             <!-- Right Column: Document Technical Properties -->
             <div class="col-lg-5">
-              <div class="p-4 bg-light border rounded">
+              <div class="p-4 pf-card rounded">
                 <h3 class="fs-6 fw-bold mb-3">
                   <i class="fa-solid fa-sliders text-secondary me-2"></i>Technical Document Specs
                 </h3>
@@ -316,22 +316,22 @@
                 <div class="d-flex flex-column gap-3 small text-muted">
                   <div class="d-flex justify-content-between py-1 border-bottom">
                     <span>PDF Specification:</span>
-                    <strong class="text-dark">{{ rawMetadata()!.pdfVersion }}</strong>
+                    <strong class="text-body">{{ rawMetadata()!.pdfVersion }}</strong>
                   </div>
 
                   <div class="d-flex justify-content-between py-1 border-bottom">
                     <span>Total Pages:</span>
-                    <strong class="text-dark">{{ rawMetadata()!.pageCount }}</strong>
+                    <strong class="text-body">{{ rawMetadata()!.pageCount }}</strong>
                   </div>
 
                   <div class="d-flex justify-content-between py-1 border-bottom">
                     <span>File Size:</span>
-                    <strong class="text-dark">{{ formatBytes(rawMetadata()!.fileSizeBytes) }}</strong>
+                    <strong class="text-body">{{ formatBytes(rawMetadata()!.fileSizeBytes) }}</strong>
                   </div>
 
                   <div class="d-flex justify-content-between align-items-center py-1 border-bottom">
                     <span>Creation Date:</span>
-                    <strong class="text-dark text-end">
+                    <strong class="text-body text-end">
                       {{ rawMetadata()!.creationDate ? (rawMetadata()!.creationDate | date: 'medium') : 'Not specified' }}
                     </strong>
                   </div>
@@ -339,7 +339,7 @@
                   <div class="d-flex justify-content-between align-items-center py-1 border-bottom">
                     <span>Last Modified Date:</span>
                     <div class="text-end">
-                      <strong class="text-dark">
+                      <strong class="text-body">
                         {{ rawMetadata()!.modificationDate ? (rawMetadata()!.modificationDate | date: 'medium') : 'Not specified' }}
                       </strong>
                       @if (rawMetadata()!.modificationDate && rawMetadata()!.creationDate && isUnmodifiedDate()) {
@@ -349,11 +349,11 @@
                   </div>
                 </div>
 
-                <div class="mt-4 p-3 bg-white border rounded">
+                <div class="mt-4 p-3 bg-body-tertiary border rounded">
                   <div class="d-flex gap-2 align-items-start">
                     <i class="fa-solid fa-user-shield text-success fs-5 mt-1"></i>
                     <div>
-                      <strong class="d-block text-dark small">Privacy Recommendation</strong>
+                      <strong class="d-block text-body small">Privacy Recommendation</strong>
                       <span class="small text-muted">
                         PDF metadata can leak usernames, software versions, and edit history. Use "Strip All Metadata" before sharing publicly.
                       </span>

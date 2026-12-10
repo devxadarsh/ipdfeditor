@@ -10,10 +10,10 @@
 
       <!-- Centered Security Subnavigation Tabs -->
       <nav class="security-nav-tabs">
-        <a routerLink="/security/protect" routerLinkActive="sec-tab--active" class="sec-tab">
+        <a routerLink="/protect-pdf" routerLinkActive="sec-tab--active" class="sec-tab">
           <i class="fa-solid fa-lock"></i> Protect
         </a>
-        <a routerLink="/security/unlock" routerLinkActive="sec-tab--active" class="sec-tab">
+        <a routerLink="/unlock-pdf" routerLinkActive="sec-tab--active" class="sec-tab">
           <i class="fa-solid fa-lock-open"></i> Unlock
         </a>
         <a routerLink="/security/verify" routerLinkActive="sec-tab--active" class="sec-tab">
@@ -85,12 +85,12 @@
         </div>
       } @else {
         <div class="security-loaded-workspace mx-auto" style="max-width: 520px;">
-          <div class="d-flex align-items-center justify-content-between p-3 mb-4 bg-white border rounded">
+          <div class="d-flex align-items-center justify-content-between p-3 mb-4 pf-card rounded">
             <div class="d-flex align-items-center gap-3">
               <i class="fa-solid fa-file-pdf text-danger fs-3"></i>
               <div>
                 <div class="fw-semibold">{{ loadedFile()!.name }}</div>
-                <small class="text-muted">{{ formatBytes(loadedFile()!.sizeBytes) }}</small>
+                <small class="pf-text-muted">{{ formatBytes(loadedFile()!.sizeBytes) }}</small>
               </div>
             </div>
             <button class="btn btn-sm btn-outline-secondary" type="button" (click)="clearFile()">

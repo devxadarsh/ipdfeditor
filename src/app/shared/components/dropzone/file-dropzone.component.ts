@@ -33,7 +33,7 @@ export class FileDropzoneComponent {
   readonly multiple = input(false);
   readonly accept = input('application/pdf,.pdf');
   readonly label = input('Drop a PDF here or click to browse');
-  readonly fileKind = input<'pdf' | 'image'>('pdf');
+  readonly fileKind = input<'pdf' | 'image' | 'raw'>('pdf');
   readonly guardUnsaved = input(true);
 
   readonly filesLoaded = output<LoadedFile[]>();
@@ -41,14 +41,20 @@ export class FileDropzoneComponent {
   readonly hintText = computed(() => {
     const kind = this.fileKind();
     const limit = formatBytes(500 * 1024 * 1024);
-    return kind === 'image'
-      ? `PNG, JPEG, WebP, GIF, BMP or SVG · up to ${limit}`
-      : `PDF only · up to ${limit}`;
+    if (kind === 'image') {
+      return `PNG, JPEG, WebP, GIF, BMP or SVG · up to ${limit}`;
+    }
+    if (kind === 'raw') {
+      return `Supported document formats · up to ${limit}`;
+    }
+    return `PDF only · up to ${limit}`;
   });
 
-  readonly actionLabel = computed(() =>
-    this.fileKind() === 'image' ? 'Choose Image File' : 'Choose PDF File',
-  );
+  readonly actionLabel = computed(() => {
+    if (this.fileKind() === 'image') return 'Choose Image File';
+    if (this.fileKind() === 'raw') return 'Choose Document File';
+    return 'Choose PDF File';
+  });
 
   openPicker(): void {
     this.fileInput().nativeElement.click();
@@ -84,8 +90,9 @@ export class FileDropzoneComponent {
     }
 
     const isImage = this.fileKind() === 'image';
+    const isRaw = this.fileKind() === 'raw';
 
-    if (!isImage && this.guardUnsaved() && this.state.modified()) {
+    if (!isImage && !isRaw && this.guardUnsaved() && this.state.modified()) {
       const result = await this.dialog.confirm({
         title: 'Unsaved Changes',
         message:
@@ -110,7 +117,9 @@ export class FileDropzoneComponent {
 
     const loaded = isImage
       ? await this.files.loadImages(files)
-      : await this.files.loadFiles(files);
+      : isRaw
+        ? await this.files.loadRaw(files)
+        : await this.files.loadFiles(files);
     if (loaded.length) {
       this.zone.run(() => this.filesLoaded.emit(loaded));
     }

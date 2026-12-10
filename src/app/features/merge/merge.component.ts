@@ -250,7 +250,7 @@ export class MergeComponent implements OnDestroy {
     };
     this.fileService.setCurrent([loaded]);
     this.toasts.info('Opening merged document in PDF Editor…');
-    await this.router.navigate(['/editor']);
+    await this.router.navigate(['/edit-pdf']);
   }
 
   resetForAnother(): void {

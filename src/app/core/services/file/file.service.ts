@@ -1,7 +1,11 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ToastService } from '../../services/toast.service';
-import { verifyImageFile, verifyPdfMagic } from '../../utilities/file.util';
+import {
+  validateRawDocumentFile,
+  verifyImageFile,
+  verifyPdfMagic,
+} from '../../utilities/file.util';
 import { LoadedFile } from '../../models/file.models';
 import { DownloadService } from '../download/download.service';
 import { DocumentStorageService } from '../storage/document-storage.service';
@@ -66,6 +70,32 @@ export class FileService {
         loaded[0].data,
         loaded[0].sizeBytes,
       );
+    }
+    return loaded;
+  }
+
+  /**
+   * Loads arbitrary document files for converters (DOCX/PPTX/XLSX/HTML).
+   * No PDF magic-byte validation is applied.
+   */
+  async loadRaw(files: ReadonlyArray<File>): Promise<LoadedFile[]> {
+    const loaded: LoadedFile[] = [];
+    for (const file of files) {
+      try {
+        const validated = validateRawDocumentFile(file);
+        const data = await file.arrayBuffer();
+        loaded.push({
+          file: validated.file,
+          name: validated.name,
+          sizeBytes: validated.sizeBytes,
+          data,
+          loadedAt: Date.now(),
+        });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'The file could not be read.';
+        this.toasts.error(`${file.name}: ${message}`);
+      }
     }
     return loaded;
   }
@@ -158,7 +188,7 @@ export class FileService {
   async openInEditor(files: ReadonlyArray<File>): Promise<boolean> {
     const loaded = await this.loadFiles(files);
     if (loaded.length) {
-      void this.router.navigate(['/editor']);
+      void this.router.navigate(['/edit-pdf']);
       return true;
     }
     return false;

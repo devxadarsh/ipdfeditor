@@ -1,5 +1,5 @@
 import { Component, signal, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
+import { RouterLink, RouterLinkActive, Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,6 +32,7 @@ import { SEO_CONFIGS } from '../../core/constants/seo-data';
 })
 export class SecurityComponent {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly worker = inject(PdfWorkerService);
   private readonly downloads = inject(DownloadService);
   private readonly toasts = inject(ToastService);
@@ -57,7 +58,8 @@ export class SecurityComponent {
 
   constructor() {
     const syncMode = (url: string) => {
-      const isUnlock = url.includes('unlock');
+      const routeMode = this.routeDataMode();
+      const isUnlock = routeMode === 'unlock' || url.includes('unlock');
       this.mode.set(isUnlock ? 'unlock' : 'protect');
       this.seo.updatePage(isUnlock ? SEO_CONFIGS['unlock'] : SEO_CONFIGS['protect']);
     };
@@ -74,6 +76,11 @@ export class SecurityComponent {
         this.password.set('');
         this.confirm.set('');
       });
+  }
+
+  private routeDataMode(): 'protect' | 'unlock' | null {
+    const value = this.route.snapshot.data['mode'];
+    return value === 'unlock' ? 'unlock' : value === 'protect' ? 'protect' : null;
   }
 
   togglePerm(key: 'print' | 'copy' | 'modify'): void {

@@ -1,0 +1,78 @@
+:host {
+  display: block;
+}
+
+.tool-shell__filebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--pf-outline-variant);
+  border-radius: var(--pf-radius-lg);
+  background: var(--pf-surface-container-lowest);
+  margin-bottom: 20px;
+}
+
+.tool-shell__file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+
+  > i {
+    font-size: 1.5rem;
+    color: var(--pf-primary);
+    flex: 0 0 auto;
+
+    &.fa-file-pdf {
+      color: var(--pf-error);
+    }
+  }
+
+  div {
+    display: grid;
+    min-width: 0;
+  }
+
+  strong {
+    font-size: 0.9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    color: var(--pf-on-surface-variant);
+    font-size: 0.75rem;
+  }
+}
+
+.tool-shell__workspace {
+  display: grid;
+  gap: 16px;
+}
+
+.tool-shell__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+@media (max-width: 575px) {
+  .tool-shell__filebar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tool-shell__actions {
+    justify-content: stretch;
+  }
+
+  .tool-shell__actions ::ng-deep .pf-btn {
+    flex: 1 1 100%;
+  }
+}

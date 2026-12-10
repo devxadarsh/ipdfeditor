@@ -5,7 +5,7 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
 
 # Immutable caching for hashed assets (optimizes LCP, FCP, and Lighthouse performance scores)
 /assets/*
@@ -34,6 +34,16 @@
 
 /*.svg
   Cache-Control: public, max-age=604800
+
+# OCR worker/core/language assets use stable filenames; revalidate on updates.
+/tesseract/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/tesseract-core/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/tessdata/*
+  Cache-Control: public, max-age=0, must-revalidate
 
 # HTML documents must always revalidate so users receive updates immediately
 /*.html
