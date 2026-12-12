@@ -97,6 +97,7 @@ describe('PDF rasterization/text pipeline (ngx-extended-pdf-viewer)', () => {
 
     const event2 = await loaded2;
     expect(event2.pagesCount).toBe(1);
+    hostFixture.detectChanges();
 
     await renderService.waitUntilReady(10_000);
     expect(renderService.document).toBeTruthy();

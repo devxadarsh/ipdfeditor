@@ -244,7 +244,11 @@ describe('docx.util', () => {
   });
 
   it('round-trips cleanly through Mammoth as a genuine structured Word document', async () => {
-    const mammoth = await import('mammoth');
+    const imported = (await import('mammoth')) as unknown as {
+      default?: { convertToHtml: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> };
+      convertToHtml?: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }>;
+    };
+    const mammoth = imported.default ?? (imported as { convertToHtml: (input: { arrayBuffer: ArrayBuffer }) => Promise<{ value: string }> });
     const model: DocxDocumentModel = {
       title: 'Roundtrip Check',
       defaultFont: 'Arial',
