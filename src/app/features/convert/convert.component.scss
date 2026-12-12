@@ -156,6 +156,104 @@
   font-size: 12.5px;
 }
 
+/* ---- PDF → Word Layout Fidelity Selector ---- */
+.convert-layout-options {
+  border: 0;
+  margin: 0 0 20px;
+  padding: 0;
+}
+
+.convert-layout-options__legend {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pf-on-surface-variant);
+  margin-bottom: 10px;
+}
+
+.convert-layout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.convert-layout-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--pf-outline-variant);
+  background: var(--pf-surface-container-lowest);
+  color: var(--pf-on-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+
+  &:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--pf-primary) 55%, transparent);
+    background: var(--pf-surface-container);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--pf-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &--active {
+    border-color: var(--pf-primary);
+    background: color-mix(in srgb, var(--pf-primary) 6%, var(--pf-surface-container-lowest));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-primary) 14%, transparent);
+  }
+}
+
+.convert-layout-card__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+
+  i {
+    color: var(--pf-primary);
+    font-size: 14px;
+  }
+}
+
+.convert-layout-card__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pf-on-surface);
+}
+
+.convert-layout-card__tag {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--pf-primary) 14%, transparent);
+  color: var(--pf-primary);
+}
+
+.convert-layout-card__desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--pf-on-surface-variant);
+}
+
 /* ---- Progress Box ---- */
 .convert-progress-box {
   background: var(--pf-surface-container-lowest);
@@ -234,6 +332,23 @@
   max-height: 220px;
   overflow-y: auto;
   white-space: pre-wrap;
+}
+
+.convert-word-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px;
+  width: 100%;
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.convert-word-actions__preview,
+.convert-word-actions__download {
+  width: 100%;
+  justify-content: center;
 }
 
 .convert-note {

@@ -1,0 +1,281 @@
+@if (docSignal(); as doc) {
+  <section class="docx-preview" aria-label="Converted Word document preview">
+    <!-- Preview Header Toolbar -->
+    <div class="docx-preview__toolbar">
+      <div class="docx-preview__title-group">
+        <i class="fa-solid fa-file-word docx-preview__word-icon"></i>
+        <div>
+          <h3 class="docx-preview__title">Converted Word Preview</h3>
+          <div class="docx-preview__meta">
+            <span>{{ doc.stats.pageCount }} {{ doc.stats.pageCount === 1 ? 'page' : 'pages' }}</span>
+            @if (doc.stats.tableCount > 0) {
+              <span>· {{ doc.stats.tableCount }} {{ doc.stats.tableCount === 1 ? 'table' : 'tables' }}</span>
+            }
+            @if (doc.stats.columnGridCount > 0) {
+              <span>· {{ doc.stats.columnGridCount }} multi-column</span>
+            }
+            @if (doc.stats.imageCount > 0) {
+              <span>· {{ doc.stats.imageCount }} {{ doc.stats.imageCount === 1 ? 'image' : 'images' }}</span>
+            }
+            @if (ocrPages > 0) {
+              <span>· {{ ocrPages }} OCR</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="docx-preview__controls">
+        @if (totalPages() > 1) {
+          <div class="docx-preview__pager" role="group" aria-label="Page navigation">
+            <button
+              type="button"
+              class="docx-preview__ctrl-btn"
+              [disabled]="showAllPages() || currentPageIndex() === 0"
+              (click)="prevPage()"
+              title="Previous page"
+              aria-label="Previous page"
+            >
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <span class="docx-preview__page-indicator">
+              @if (showAllPages()) {
+                All {{ totalPages() }} pages
+              } @else {
+                Page {{ currentPageIndex() + 1 }} / {{ totalPages() }}
+              }
+            </span>
+            <button
+              type="button"
+              class="docx-preview__ctrl-btn"
+              [disabled]="showAllPages() || currentPageIndex() >= totalPages() - 1"
+              (click)="nextPage()"
+              title="Next page"
+              aria-label="Next page"
+            >
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+            <button
+              type="button"
+              class="docx-preview__ctrl-btn"
+              [class.docx-preview__ctrl-btn--active]="showAllPages()"
+              (click)="toggleAllPages()"
+              title="Toggle all pages view"
+            >
+              <i class="fa-solid fa-layer-group"></i>
+              <span>All</span>
+            </button>
+          </div>
+        }
+
+        <div class="docx-preview__zoom" role="group" aria-label="Preview zoom">
+          @for (z of ['fit', '75', '100', '125']; track z) {
+            <button
+              type="button"
+              class="docx-preview__ctrl-btn"
+              [class.docx-preview__ctrl-btn--active]="zoomMode() === z"
+              (click)="setZoom($any(z))"
+            >
+              {{ z === 'fit' ? 'Fit' : z + '%' }}
+            </button>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="pf-btn pf-btn--primary pf-btn--sm"
+          (click)="downloadClicked.emit()"
+        >
+          <i class="fa-solid fa-download"></i>
+          <span>Download .docx</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Preserved Fonts Strip -->
+    @if (doc.fonts.length > 0) {
+      <div class="docx-preview__fonts" aria-label="Preserved fonts">
+        <span class="docx-preview__fonts-label">
+          <i class="fa-solid fa-font"></i>
+          Preserved fonts:
+        </span>
+        <div class="docx-preview__font-chips">
+          @for (font of doc.fonts; track font) {
+            <span class="docx-preview__font-chip" [style.font-family]="cssFontStack(font)">
+              {{ font }}
+            </span>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Page Canvas Stage -->
+    <div #stageEl class="docx-preview__stage">
+      @for (page of visiblePages(); track page.pageIndex) {
+        <div class="docx-preview__page-wrap">
+          <div class="docx-preview__page-badge">
+            <span>Page {{ page.pageIndex + 1 }} of {{ totalPages() }}</span>
+            <span>{{ pageDimensionsLabel(page) }}</span>
+          </div>
+
+          <div
+            class="docx-preview__sheet-frame"
+            [style.width.px]="scaledWidthPx(page)"
+            [style.height.px]="scaledHeightPx(page)"
+          >
+            <div
+              class="docx-preview__sheet"
+              [class.docx-preview__sheet--exact]="doc.mode === 'exact'"
+              [style.width.px]="pageWidthPx(page)"
+              [style.height.px]="pageHeightPx(page)"
+              [style.transform]="'scale(' + pageScale(page) + ')'"
+              [style.padding-top]="doc.mode === 'exact' ? '0' : px(page.margins.topPt)"
+              [style.padding-right]="doc.mode === 'exact' ? '0' : px(page.margins.rightPt)"
+              [style.padding-bottom]="doc.mode === 'exact' ? '0' : px(page.margins.bottomPt)"
+              [style.padding-left]="doc.mode === 'exact' ? '0' : px(page.margins.leftPt)"
+            >
+              @if (page.backgroundImage) {
+                <img
+                  class="docx-preview__bg"
+                  [src]="imageUrl(page.backgroundImage.imageId)"
+                  alt=""
+                  aria-hidden="true"
+                />
+              }
+
+              <ng-container
+                [ngTemplateOutlet]="blockListTpl"
+                [ngTemplateOutletContext]="{ $implicit: page.blocks }"
+              ></ng-container>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Recursive Block Renderer Template -->
+  <ng-template #blockListTpl let-blocks>
+    @for (block of blocks; track $index) {
+      @switch (block.kind) {
+        @case ('paragraph') {
+          <p
+            class="docx-preview__para"
+            [class.docx-preview__para--tab]="hasTabSplit(block)"
+            [style]="paragraphStyle(block)"
+            [style.justify-content]="hasTabSplit(block) && isLeftTabStop(block) ? 'flex-start' : null"
+          >
+            @if (hasTabSplit(block)) {
+              <span
+                class="docx-preview__tab-left"
+                [style.flex]="isLeftTabStop(block) ? '0 0 ' + px(leftTabOffsetPt(block)) : null"
+              >
+                <ng-container
+                  [ngTemplateOutlet]="runListTpl"
+                  [ngTemplateOutletContext]="{ $implicit: runsBeforeTab(block.runs) }"
+                ></ng-container>
+              </span>
+              <span
+                class="docx-preview__tab-right"
+                [style.text-align]="isLeftTabStop(block) ? 'left' : null"
+              >
+                <ng-container
+                  [ngTemplateOutlet]="runListTpl"
+                  [ngTemplateOutletContext]="{ $implicit: runsAfterTab(block.runs) }"
+                ></ng-container>
+              </span>
+            } @else if (isBlankParagraph(block)) {
+              <span>&nbsp;</span>
+            } @else {
+              <ng-container
+                [ngTemplateOutlet]="runListTpl"
+                [ngTemplateOutletContext]="{ $implicit: block.runs }"
+              ></ng-container>
+            }
+          </p>
+        }
+
+        @case ('table') {
+          <table
+            class="docx-preview__table"
+            [style.margin-top]="px(block.spaceBeforePt)"
+            [style.margin-bottom]="px(block.spaceAfterPt)"
+            [style.margin-left]="px(block.indentLeftPt)"
+          >
+            <colgroup>
+              @for (colW of block.columnWidthsPt; track $index) {
+                <col [style.width]="px(colW)" />
+              }
+            </colgroup>
+            <tbody>
+              @for (row of block.rows; track $index) {
+                <tr [style.height]="row.minHeightPt ? px(row.minHeightPt) : 'auto'">
+                  @for (cell of row.cells; track $index) {
+                    <td
+                      [attr.colspan]="cell.colSpan > 1 ? cell.colSpan : null"
+                      [style]="cellStyle(cell)"
+                    >
+                      <ng-container
+                        [ngTemplateOutlet]="blockListTpl"
+                        [ngTemplateOutletContext]="{ $implicit: cell.blocks }"
+                      ></ng-container>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+
+        @case ('image') {
+          <div
+            class="docx-preview__image-block"
+            [style.text-align]="block.alignment"
+            [style.margin-top]="px(block.spaceBeforePt)"
+            [style.margin-bottom]="px(block.spaceAfterPt)"
+            [style.padding-left]="block.alignment === 'left' ? px(block.indentLeftPt) : '0'"
+          >
+            <img
+              [src]="imageUrl(block.imageId)"
+              [style.width]="px(block.widthPt)"
+              [style.height]="px(block.heightPt)"
+              alt="Extracted document graphic"
+            />
+          </div>
+        }
+
+        @case ('divider') {
+          <hr
+            class="docx-preview__divider"
+            [style.border-top-color]="'#' + block.colorHex"
+            [style.border-top-width]="px(block.sizePt)"
+            [style.margin-top]="px(block.spaceBeforePt)"
+            [style.margin-bottom]="px(block.spaceAfterPt)"
+            [style.margin-left]="px(block.indentLeftPt)"
+            [style.margin-right]="px(block.indentRightPt)"
+          />
+        }
+      }
+    }
+  </ng-template>
+
+  <!-- Inline Runs Renderer Template -->
+  <ng-template #runListTpl let-runs>
+    @for (run of runs; track $index) {
+      @if (run.kind === 'break') {
+        <br />
+      } @else if (run.kind === 'tab') {
+        <span class="docx-preview__inline-tab"></span>
+      } @else if (run.linkUrl) {
+        <a
+          class="docx-preview__link"
+          [href]="run.linkUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          [style]="runStyle(run)"
+        >{{ run.text }}</a>
+      } @else {
+        <span [style]="runStyle(run)">{{ run.text }}</span>
+      }
+    }
+  </ng-template>
+}

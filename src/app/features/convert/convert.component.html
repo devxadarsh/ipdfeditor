@@ -136,6 +136,51 @@
             </button>
           </div>
 
+          <!-- PDF → Word Layout Fidelity Selector -->
+          @if (active() === 'pdf-word') {
+            <fieldset class="convert-layout-options">
+              <legend class="convert-layout-options__legend">Layout Fidelity</legend>
+              <div class="convert-layout-grid" role="radiogroup" aria-label="Word layout mode">
+                <button
+                  type="button"
+                  role="radio"
+                  class="convert-layout-card"
+                  [class.convert-layout-card--active]="wordLayoutMode() === 'flow'"
+                  [attr.aria-checked]="wordLayoutMode() === 'flow'"
+                  [disabled]="converting()"
+                  (click)="setWordLayoutMode('flow')"
+                >
+                  <div class="convert-layout-card__head">
+                    <i class="fa-solid fa-align-left"></i>
+                    <span class="convert-layout-card__title">Editable Layout</span>
+                    <span class="convert-layout-card__tag">Recommended</span>
+                  </div>
+                  <p class="convert-layout-card__desc">
+                    Rebuilds headings, paragraphs, tables, multi-column sections, fonts, colors, links, and embedded images into naturally reflowable Word content.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  class="convert-layout-card"
+                  [class.convert-layout-card--active]="wordLayoutMode() === 'exact'"
+                  [attr.aria-checked]="wordLayoutMode() === 'exact'"
+                  [disabled]="converting()"
+                  (click)="setWordLayoutMode('exact')"
+                >
+                  <div class="convert-layout-card__head">
+                    <i class="fa-solid fa-object-group"></i>
+                    <span class="convert-layout-card__title">Exact Page Layout</span>
+                  </div>
+                  <p class="convert-layout-card__desc">
+                    Places editable text frames at exact PDF coordinates over non-text page graphics. Best for flyers, forms, and complex visual designs in Word or LibreOffice.
+                  </p>
+                </button>
+              </div>
+            </fieldset>
+          }
+
           <!-- Progress Feedback (During conversion) -->
           @if (progress()) {
             <div class="convert-progress-box">
@@ -176,22 +221,65 @@
             </div>
           }
 
+          <!-- Converted Word Preview -->
+          @if (active() === 'pdf-word' && wordPreview(); as preview) {
+            <app-docx-preview
+              [document]="preview.model"
+              [fileName]="preview.fileName"
+              [ocrPages]="preview.ocrPages"
+              (downloadClicked)="downloadWordPreview()"
+            ></app-docx-preview>
+          }
+
           <!-- Action Button -->
           <div class="tool-action-bar">
-            <button
-              class="pf-btn pf-btn--primary pf-btn--xl w-100"
-              type="button"
-              [disabled]="converting()"
-              (click)="convert()"
-            >
-              @if (converting()) {
-                <i class="fa-solid fa-spinner fa-spin"></i>
-                <span>Converting Document…</span>
-              } @else {
-                <i [ngClass]="current.icon"></i>
-                <span>Convert to {{ current.badge }}</span>
-              }
-            </button>
+            @if (active() === 'pdf-word') {
+              <div class="convert-word-actions">
+                <button
+                  class="pf-btn pf-btn--ghost pf-btn--xl convert-word-actions__preview"
+                  type="button"
+                  [disabled]="converting()"
+                  (click)="previewWord()"
+                >
+                  @if (converting()) {
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Building Preview…</span>
+                  } @else {
+                    <i class="fa-solid fa-eye"></i>
+                    <span>{{ wordPreview() ? 'Refresh Preview' : 'Preview Pages' }}</span>
+                  }
+                </button>
+                <button
+                  class="pf-btn pf-btn--primary pf-btn--xl convert-word-actions__download"
+                  type="button"
+                  [disabled]="converting()"
+                  (click)="convert()"
+                >
+                  @if (converting()) {
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Converting Document…</span>
+                  } @else {
+                    <i [ngClass]="current.icon"></i>
+                    <span>{{ wordPreview() ? 'Download DOCX' : 'Convert & Download DOCX' }}</span>
+                  }
+                </button>
+              </div>
+            } @else {
+              <button
+                class="pf-btn pf-btn--primary pf-btn--xl w-100"
+                type="button"
+                [disabled]="converting()"
+                (click)="convert()"
+              >
+                @if (converting()) {
+                  <i class="fa-solid fa-spinner fa-spin"></i>
+                  <span>Converting Document…</span>
+                } @else {
+                  <i [ngClass]="current.icon"></i>
+                  <span>Convert to {{ current.badge }}</span>
+                }
+              </button>
+            }
             <p class="convert-note pf-text-muted">
               <i class="fa-solid fa-shield-halved"></i>
               <span>Processing is performed 100% client-side via in-browser WASM. Your files never leave your device.</span>

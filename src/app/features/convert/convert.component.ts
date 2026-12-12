@@ -18,7 +18,20 @@ import { LoadedFile } from '../../core/models/file.models';
 import { OcrService } from '../../core/services/ocr/ocr.service';
 import { DownloadService } from '../../core/services/download/download.service';
 import { ToastService } from '../../core/services/toast.service';
-import { createDocxFromPages } from '../../core/utilities/docx.util';
+import { createStructuredDocxBlob } from '../../core/utilities/docx.util';
+import {
+  analyzePdfLayout,
+  ocrWordsToRawPage,
+  pdfjsItemsToRawPage,
+} from '../../core/utilities/pdf-layout-analyzer.util';
+import type {
+  DocxDocumentModel,
+  DocxLayoutMode,
+  PdfPageRawLayout,
+} from '../../core/models/docx-layout.models';
+import { DocxPreviewComponent } from '../../shared/components/docx-preview/docx-preview.component';
+import { PdfToWordService } from '../../core/services/pdf/pdf-to-word.service';
+import { PdfRenderService } from '../../core/services/pdf/pdf-render.service';
 import { createZipBlob, ZipEntry } from '../../core/utilities/zip.util';
 import { formatBytes } from '../../core/utilities/file.util';
 
@@ -43,6 +56,14 @@ interface ImagePage {
   readonly bytes: Uint8Array;
 }
 
+interface WordConversionPreview {
+  readonly model: DocxDocumentModel;
+  readonly blob: Blob;
+  readonly fileName: string;
+  readonly mode: DocxLayoutMode;
+  readonly ocrPages: number;
+}
+
 const MIN_TEXT_LAYER_CHARS = 20;
 const RENDER_SCALE = 2;
 
@@ -56,12 +77,15 @@ const RENDER_SCALE = 2;
     NgxExtendedPdfViewerModule,
     BreadcrumbsComponent,
     ToolSeoContentComponent,
+    DocxPreviewComponent,
   ],
   templateUrl: './convert.component.html',
   styleUrl: './convert.component.scss',
 })
 export class ConvertComponent implements OnDestroy {
   private readonly ocr = inject(OcrService);
+  private readonly pdfToWord = inject(PdfToWordService);
+  private readonly pdfRender = inject(PdfRenderService);
   private readonly downloads = inject(DownloadService);
   private readonly toasts = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
@@ -119,6 +143,8 @@ export class ConvertComponent implements OnDestroy {
   ];
 
   readonly active = signal<string>('pdf-word');
+  readonly wordLayoutMode = signal<DocxLayoutMode>('flow');
+  readonly wordPreview = signal<WordConversionPreview | null>(null);
   readonly selectedFiles = signal<LoadedFile[]>([]);
   readonly converting = signal<boolean>(false);
   readonly progress = signal<string>('');
@@ -186,9 +212,20 @@ export class ConvertComponent implements OnDestroy {
     this.active.set(id);
     this.selectedFiles.set([]);
     this.extractedText.set(null);
+    this.wordPreview.set(null);
     this.progress.set('');
     this.progressPercent.set(0);
     this.resetProcessingViewer();
+  }
+
+  setWordLayoutMode(mode: DocxLayoutMode): void {
+    if (this.wordLayoutMode() === mode || this.converting()) return;
+    this.wordLayoutMode.set(mode);
+    const hadPreview = this.wordPreview() !== null;
+    this.wordPreview.set(null);
+    if (hadPreview && this.selectedFiles().length > 0) {
+      void this.previewWord();
+    }
   }
 
   get current(): ConvertMode {
@@ -198,6 +235,7 @@ export class ConvertComponent implements OnDestroy {
   onFilesLoaded(files: LoadedFile[]): void {
     this.selectedFiles.set(files);
     this.extractedText.set(null);
+    this.wordPreview.set(null);
     this.resetProcessingViewer();
     this.toasts.info(`${files.length} file(s) loaded.`);
   }
@@ -205,6 +243,7 @@ export class ConvertComponent implements OnDestroy {
   clearFiles(): void {
     this.selectedFiles.set([]);
     this.extractedText.set(null);
+    this.wordPreview.set(null);
     this.progress.set('');
     this.progressPercent.set(0);
     this.resetProcessingViewer();
@@ -323,19 +362,58 @@ export class ConvertComponent implements OnDestroy {
 
   // ── Conversion entry point ────────────────────────────────────────────────
 
+  async previewWord(): Promise<void> {
+    const files = this.selectedFiles();
+    if (!files.length || this.converting()) return;
+
+    this.converting.set(true);
+    this.progress.set('Building Word preview…');
+    this.progressPercent.set(10);
+
+    try {
+      await this.convertPdfToWord(files[0], { download: false });
+      this.progressPercent.set(100);
+      this.progress.set('');
+    } catch (err) {
+      this.progress.set('');
+      this.progressPercent.set(0);
+      this.resetProcessingViewer();
+      this.toasts.error(
+        err instanceof Error ? err.message : 'Preview generation failed.',
+      );
+    } finally {
+      this.converting.set(false);
+    }
+  }
+
+  downloadWordPreview(): void {
+    const preview = this.wordPreview();
+    if (!preview) return;
+    this.downloads.download(preview.blob, preview.fileName);
+    this.toasts.success(`Downloaded "${preview.fileName}"!`);
+  }
+
   async convert(): Promise<void> {
     const files = this.selectedFiles();
     if (!files.length) return;
+
+    const mode = this.active();
+    // If a preview matching the current layout mode is already ready, download immediately.
+    if (mode === 'pdf-word') {
+      const cached = this.wordPreview();
+      if (cached && cached.mode === this.wordLayoutMode()) {
+        this.downloadWordPreview();
+        return;
+      }
+    }
 
     this.converting.set(true);
     this.progress.set('Starting conversion…');
     this.progressPercent.set(10);
 
     try {
-      const mode = this.active();
-
       if (mode === 'pdf-word') {
-        await this.convertPdfToWord(files[0]);
+        await this.convertPdfToWord(files[0], { download: true });
       } else if (mode === 'img-pdf') {
         await this.convertImagesToPdf(files);
       } else if (mode === 'pdf-text') {
@@ -349,7 +427,7 @@ export class ConvertComponent implements OnDestroy {
       }
 
       this.progressPercent.set(100);
-      this.progress.set('Complete!');
+      this.progress.set(mode === 'pdf-word' ? '' : 'Complete!');
     } catch (err) {
       this.progress.set('');
       this.progressPercent.set(0);
@@ -479,82 +557,179 @@ export class ConvertComponent implements OnDestroy {
     this.toasts.success('Text extracted successfully!');
   }
 
-  private async convertPdfToWord(file: LoadedFile): Promise<void> {
+  private async convertPdfToWord(
+    file: LoadedFile,
+    options: { readonly download: boolean } = { download: true },
+  ): Promise<void> {
+    const docTitle = file.name.replace(/\.pdf$/i, '') || 'document';
+    const outName = `${docTitle}.docx`;
+    const mode = this.wordLayoutMode();
+
+    try {
+      const result = await this.pdfToWord.convert(file.data, {
+        title: docTitle,
+        mode,
+        onProgress: (status, percent) => {
+          this.progress.set(status);
+          this.progressPercent.set(percent);
+        },
+      });
+
+      if (result.failedPages.length > 0) {
+        this.toasts.warning(
+          `Some pages could not be read: ${result.failedPages.join(', ')}.`,
+        );
+      }
+
+      this.wordPreview.set({
+        model: result.model,
+        blob: result.blob,
+        fileName: outName,
+        mode,
+        ocrPages: result.ocrPages,
+      });
+
+      const details: string[] = [
+        `${result.stats.pageCount} ${result.stats.pageCount === 1 ? 'page' : 'pages'}`,
+      ];
+      if (result.stats.tableCount > 0) {
+        details.push(
+          `${result.stats.tableCount} ${result.stats.tableCount === 1 ? 'table' : 'tables'}`,
+        );
+      }
+      if (result.stats.imageCount > 0) {
+        details.push(
+          `${result.stats.imageCount} ${result.stats.imageCount === 1 ? 'image' : 'images'}`,
+        );
+      }
+      if (result.ocrPages > 0) {
+        details.push(`${result.ocrPages} OCR`);
+      }
+
+      if (options.download) {
+        this.downloads.download(result.blob, outName);
+        this.toasts.success(
+          `Converted to "${outName}" (${details.join(' · ')})!`,
+        );
+      } else {
+        this.toasts.success(
+          `Preview ready (${details.join(' · ')}). Review pages below or download .docx.`,
+        );
+      }
+      return;
+    } catch (pdfiumErr) {
+      console.warn(
+        '[ConvertComponent] PDFium layout engine failed; falling back to pdf.js text-layout parser:',
+        pdfiumErr,
+      );
+    }
+
+    // Fallback: extract positioned text items via pdf.js (with OCR fallback for scanned pages)
+    // and run the same layout reconstruction analyzer.
     this.progress.set('Opening PDF document…');
     this.progressPercent.set(15);
 
     const totalPages = await this.preparePdf(file);
-    const pageParagraphs: string[][] = [];
+    const rawPages: PdfPageRawLayout[] = [];
     const failedPages: number[] = [];
+    let ocrPages = 0;
 
     try {
       for (let i = 1; i <= totalPages; i++) {
-        this.progress.set(`Extracting page ${i} of ${totalPages}…`);
-        this.progressPercent.set(
-          Math.round(15 + (i / totalPages) * 70),
-        );
+        this.progress.set(`Analyzing page ${i} of ${totalPages}…`);
+        this.progressPercent.set(Math.round(15 + (i / totalPages) * 70));
 
         try {
-          const lines = await this.extractPageLines(i);
-          const text = lines.join('\n').trim();
+          const size = await this.pdfRender
+            .getPageSize(i)
+            .catch(() => ({ width: 612, height: 792 }));
+          const items = await this.pdfRender.getTextItems(i);
+          const rawPage = pdfjsItemsToRawPage(
+            i - 1,
+            size.width,
+            size.height,
+            items,
+          );
+          const chars = rawPage.textRuns.reduce(
+            (sum, r) => sum + r.text.replace(/\s+/g, '').length,
+            0,
+          );
 
-          if (text.replace(/\s+/g, '').length >= MIN_TEXT_LAYER_CHARS) {
-            pageParagraphs.push(lines);
+          if (chars >= MIN_TEXT_LAYER_CHARS) {
+            rawPages.push(rawPage);
             continue;
           }
 
-          // Scanned page: render it and run local OCR.
           this.progress.set(`OCRing page ${i} of ${totalPages}…`);
           const canvas = await this.renderPageCanvas(i);
           try {
-            const ocrResult = await this.ocr.recognize(canvas, 'eng', (p) => {
-              this.progress.set(
-                `OCRing page ${i} of ${totalPages} (${p.progress}%)…`,
-              );
-            });
-            pageParagraphs.push(
-              ocrResult.text
-                .split(/\r?\n/)
-                .map((line) => line.trim())
-                .filter((line) => line.length > 0),
+            const ocrResult = await this.ocr.recognize(
+              canvas,
+              'eng',
+              (p) => {
+                this.progress.set(
+                  `OCRing page ${i} of ${totalPages} (${p.progress}%)…`,
+                );
+              },
+              { blocks: true },
+            );
+            ocrPages++;
+            rawPages.push(
+              ocrWordsToRawPage(
+                i - 1,
+                size.width,
+                size.height,
+                canvas.width,
+                canvas.height,
+                ocrResult.words ?? [],
+                ocrResult.text,
+              ),
             );
           } finally {
             releaseCanvas(canvas);
           }
         } catch (err) {
           console.warn(
-            `[ConvertComponent] Page ${i} conversion failed:`,
+            `[ConvertComponent] Page ${i} fallback conversion failed:`,
             err,
           );
           failedPages.push(i);
-          pageParagraphs.push([]);
         }
       }
     } finally {
       this.resetProcessingViewer();
     }
 
-    if (failedPages.length && pageParagraphs.some((lines) => lines.length > 0)) {
+    if (failedPages.length && rawPages.some((p) => p.textRuns.length > 0)) {
       this.toasts.warning(
         `Some pages could not be read: ${failedPages.join(', ')}.`,
       );
     }
 
-    const hasContent = pageParagraphs.some(
-      (lines) => lines.join('').trim().length > 0,
-    );
+    const hasContent = rawPages.some((p) => p.textRuns.length > 0);
     if (!hasContent) {
       throw new Error(
         'No readable text was found. The document may be blank or protected.',
       );
     }
 
-    const docTitle = file.name.replace(/\.pdf$/i, '');
-    const docxBlob = createDocxFromPages(pageParagraphs, docTitle);
-    const outName = `${docTitle}.docx`;
+    const model = analyzePdfLayout(rawPages, { title: docTitle, mode });
+    const docxBlob = createStructuredDocxBlob(model);
 
-    this.downloads.download(docxBlob, outName);
-    this.toasts.success(`Successfully converted to "${outName}"!`);
+    this.wordPreview.set({
+      model,
+      blob: docxBlob,
+      fileName: outName,
+      mode,
+      ocrPages,
+    });
+
+    if (options.download) {
+      this.downloads.download(docxBlob, outName);
+      this.toasts.success(`Successfully converted to "${outName}"!`);
+    } else {
+      this.toasts.success('Preview ready! Review pages below or download .docx.');
+    }
   }
 
   private async extractPageText(
@@ -583,13 +758,6 @@ export class ConvertComponent implements OnDestroy {
     } finally {
       releaseCanvas(canvas);
     }
-  }
-
-  private async extractPageLines(pageNumber: number): Promise<string[]> {
-    const lines = await this.pdfViewer.getPageAsLines(pageNumber);
-    return lines
-      .map((line) => line.text.trim())
-      .filter((line) => line.length > 0);
   }
 
   // ── Images → PDF ──────────────────────────────────────────────────────────
