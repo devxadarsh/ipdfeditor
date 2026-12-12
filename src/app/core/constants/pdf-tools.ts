@@ -141,7 +141,7 @@ export const PDF_TOOLS: readonly PdfToolDefinition[] = [
   {
     id: 'jpg-to-pdf',
     slug: '/jpg-to-pdf',
-    title: 'JPG to PDF',
+    title: 'Image to PDF',
     description: 'Convert JPG, PNG and WebP images into a PDF.',
     icon: 'fa-solid fa-file-image',
     category: 'convert-to',

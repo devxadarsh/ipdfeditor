@@ -30,6 +30,11 @@ import type {
 } from '../../core/models/docx-layout.models';
 import { DocxPreviewComponent } from '../../shared/components/docx-preview/docx-preview.component';
 import {
+  ConvertOutputPreview,
+  ConvertOutputPreviewComponent,
+  ConvertPreviewPageItem,
+} from '../../shared/components/convert-output-preview/convert-output-preview.component';
+import {
   PdfToWordPreset,
   PdfToWordService,
 } from '../../core/services/pdf/pdf-to-word.service';
@@ -38,7 +43,6 @@ import { createZipBlob, ZipEntry } from '../../core/utilities/zip.util';
 import { formatBytes } from '../../core/utilities/file.util';
 
 import { BreadcrumbsComponent } from '../../shared/components/breadcrumbs/breadcrumbs.component';
-import { ToolSeoContentComponent } from '../../shared/components/tool-seo-content/tool-seo-content.component';
 import { SeoService } from '../../core/services/seo/seo.service';
 import { SEO_CONFIGS } from '../../core/constants/seo-data';
 
@@ -56,6 +60,8 @@ interface ImagePage {
   readonly name: string;
   readonly blob: Blob;
   readonly bytes: Uint8Array;
+  readonly width: number;
+  readonly height: number;
 }
 
 interface WordConversionPreview {
@@ -78,8 +84,8 @@ const RENDER_SCALE = 2;
     FileDropzoneComponent,
     NgxExtendedPdfViewerModule,
     BreadcrumbsComponent,
-    ToolSeoContentComponent,
     DocxPreviewComponent,
+    ConvertOutputPreviewComponent,
   ],
   templateUrl: './convert.component.html',
   styleUrl: './convert.component.scss',
@@ -116,15 +122,6 @@ export class ConvertComponent implements OnDestroy {
       available: true,
     },
     {
-      id: 'img-pdf',
-      label: 'Images → PDF',
-      icon: 'fa-solid fa-file-pdf',
-      badge: 'PDF',
-      accept: 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/*',
-      hint: 'Combine image files into a single high-quality PDF document',
-      available: true,
-    },
-    {
       id: 'pdf-png',
       label: 'PDF → PNG',
       icon: 'fa-solid fa-image',
@@ -142,16 +139,25 @@ export class ConvertComponent implements OnDestroy {
       hint: 'Extract pages as compact JPEG photo images',
       available: true,
     },
+    {
+      id: 'img-pdf',
+      label: 'Images → PDF',
+      icon: 'fa-solid fa-file-pdf',
+      badge: 'PDF',
+      accept: 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/*',
+      hint: 'Combine image files into a single high-quality PDF document',
+      available: true,
+    },
   ];
 
   readonly active = signal<string>('pdf-word');
   readonly wordPreset = signal<PdfToWordPreset>('editable');
   readonly wordPreview = signal<WordConversionPreview | null>(null);
+  readonly outputPreview = signal<ConvertOutputPreview | null>(null);
   readonly selectedFiles = signal<LoadedFile[]>([]);
   readonly converting = signal<boolean>(false);
   readonly progress = signal<string>('');
   readonly progressPercent = signal<number>(0);
-  readonly extractedText = signal<string | null>(null);
 
   /** Blob URL for the hidden processing viewer. */
   readonly docUrl = signal<string | null>(null);
@@ -212,12 +218,69 @@ export class ConvertComponent implements OnDestroy {
 
   setMode(id: string): void {
     this.active.set(id);
+    const seoConfig = this.resolveSeoConfigForMode(id);
+    this.currentSeoConfig.set(seoConfig);
+    this.seo.updatePage(seoConfig);
     this.selectedFiles.set([]);
-    this.extractedText.set(null);
     this.wordPreview.set(null);
+    this.outputPreview.set(null);
     this.progress.set('');
     this.progressPercent.set(0);
     this.resetProcessingViewer();
+  }
+
+  private resolveSeoConfigForMode(id: string): (typeof SEO_CONFIGS)[string] {
+    switch (id) {
+      case 'pdf-word':
+        return SEO_CONFIGS['pdfToWord'];
+      case 'pdf-text':
+        return SEO_CONFIGS['pdfToText'];
+      case 'pdf-png': {
+        const base = SEO_CONFIGS['pdfToJpg'];
+        return {
+          ...base,
+          heading: 'Convert PDF Pages to PNG Images',
+          subHeading:
+            'Export PDF pages into crisp, lossless high-resolution PNG images directly inside your browser.',
+          breadcrumbs: [
+            { label: 'Home', path: '/' },
+            { label: 'Tools', path: '/tools' },
+            { label: 'Convert', path: '/convert' },
+            { label: 'PDF to PNG', path: '/convert' },
+          ],
+        };
+      }
+      case 'pdf-jpg': {
+        const base = SEO_CONFIGS['pdfToJpg'];
+        return {
+          ...base,
+          heading: 'Convert PDF Pages to JPG Images',
+          subHeading:
+            'Export PDF pages into compact, high-quality JPG images directly inside your browser.',
+          breadcrumbs: [
+            { label: 'Home', path: '/' },
+            { label: 'Tools', path: '/tools' },
+            { label: 'Convert', path: '/convert' },
+            { label: 'PDF to JPG', path: '/pdf-to-jpg' },
+          ],
+        };
+      }
+      case 'img-pdf': {
+        const base = SEO_CONFIGS['jpgToPdf'];
+        return {
+          ...base,
+          heading: 'Convert Images to PDF Online Free',
+          breadcrumbs: [
+            { label: 'Home', path: '/' },
+            { label: 'Tools', path: '/tools' },
+            { label: 'Convert', path: '/convert' },
+            { label: 'Image to PDF', path: '/jpg-to-pdf' },
+          ],
+        };
+      }
+      default:
+        return SEO_CONFIGS['convert'];
+    }
   }
 
   setWordPreset(preset: PdfToWordPreset): void {
@@ -226,7 +289,7 @@ export class ConvertComponent implements OnDestroy {
     const hadPreview = this.wordPreview() !== null;
     this.wordPreview.set(null);
     if (hadPreview && this.selectedFiles().length > 0) {
-      void this.previewWord();
+      void this.previewCurrent();
     }
   }
 
@@ -234,18 +297,31 @@ export class ConvertComponent implements OnDestroy {
     return this.modes.find((m) => m.id === this.active()) ?? this.modes[0];
   }
 
+  get hasActivePreview(): boolean {
+    return this.active() === 'pdf-word'
+      ? this.wordPreview() !== null
+      : this.outputPreview() !== null;
+  }
+
+  get previewButtonLabel(): string {
+    const id = this.active();
+    if (id === 'pdf-text') return 'Preview Text';
+    if (id === 'pdf-png' || id === 'pdf-jpg') return 'Preview Images';
+    return 'Preview Pages';
+  }
+
   onFilesLoaded(files: LoadedFile[]): void {
     this.selectedFiles.set(files);
-    this.extractedText.set(null);
     this.wordPreview.set(null);
+    this.outputPreview.set(null);
     this.resetProcessingViewer();
     this.toasts.info(`${files.length} file(s) loaded.`);
   }
 
   clearFiles(): void {
     this.selectedFiles.set([]);
-    this.extractedText.set(null);
     this.wordPreview.set(null);
+    this.outputPreview.set(null);
     this.progress.set('');
     this.progressPercent.set(0);
     this.resetProcessingViewer();
@@ -362,18 +438,32 @@ export class ConvertComponent implements OnDestroy {
     }
   }
 
-  // ── Conversion entry point ────────────────────────────────────────────────
+  // ── Conversion & Preview entry points ─────────────────────────────────────
 
-  async previewWord(): Promise<void> {
+  async previewCurrent(): Promise<void> {
     const files = this.selectedFiles();
     if (!files.length || this.converting()) return;
 
+    const mode = this.active();
     this.converting.set(true);
-    this.progress.set('Building Word preview…');
+    this.progress.set('Building preview…');
     this.progressPercent.set(10);
 
     try {
-      await this.convertPdfToWord(files[0], { download: false });
+      if (mode === 'pdf-word') {
+        await this.convertPdfToWord(files[0], { download: false });
+      } else if (mode === 'img-pdf') {
+        await this.convertImagesToPdf(files, { download: false });
+      } else if (mode === 'pdf-text') {
+        await this.convertPdfToTextOcr(files[0], { download: false });
+      } else if (mode === 'pdf-png') {
+        await this.convertPdfToImages(files[0], 'png', { download: false });
+      } else if (mode === 'pdf-jpg') {
+        await this.convertPdfToImages(files[0], 'jpeg', { download: false });
+      } else {
+        throw new Error('This conversion mode is not supported.');
+      }
+
       this.progressPercent.set(100);
       this.progress.set('');
     } catch (err) {
@@ -395,20 +485,24 @@ export class ConvertComponent implements OnDestroy {
     this.toasts.success(`Downloaded "${preview.fileName}"!`);
   }
 
+  downloadOutputPreview(): void {
+    const preview = this.outputPreview();
+    if (!preview) return;
+    this.downloads.download(preview.blob, preview.fileName);
+    this.toasts.success(`Downloaded "${preview.fileName}"!`);
+  }
+
+  downloadSinglePreviewPage(page: ConvertPreviewPageItem): void {
+    if (!page.fileName) return;
+    this.downloads.download(page.blob, page.fileName);
+    this.toasts.success(`Downloaded "${page.fileName}"!`);
+  }
+
   async convert(): Promise<void> {
     const files = this.selectedFiles();
-    if (!files.length) return;
+    if (!files.length || this.converting()) return;
 
     const mode = this.active();
-    // If a preview matching the current conversion preset is already ready, download immediately.
-    if (mode === 'pdf-word') {
-      const cached = this.wordPreview();
-      if (cached && cached.preset === this.wordPreset()) {
-        this.downloadWordPreview();
-        return;
-      }
-    }
-
     this.converting.set(true);
     this.progress.set('Starting conversion…');
     this.progressPercent.set(10);
@@ -417,19 +511,19 @@ export class ConvertComponent implements OnDestroy {
       if (mode === 'pdf-word') {
         await this.convertPdfToWord(files[0], { download: true });
       } else if (mode === 'img-pdf') {
-        await this.convertImagesToPdf(files);
+        await this.convertImagesToPdf(files, { download: true });
       } else if (mode === 'pdf-text') {
-        await this.convertPdfToTextOcr(files[0]);
+        await this.convertPdfToTextOcr(files[0], { download: true });
       } else if (mode === 'pdf-png') {
-        await this.convertPdfToImages(files[0], 'png');
+        await this.convertPdfToImages(files[0], 'png', { download: true });
       } else if (mode === 'pdf-jpg') {
-        await this.convertPdfToImages(files[0], 'jpeg');
+        await this.convertPdfToImages(files[0], 'jpeg', { download: true });
       } else {
         throw new Error('This conversion mode is not supported.');
       }
 
       this.progressPercent.set(100);
-      this.progress.set(mode === 'pdf-word' ? '' : 'Complete!');
+      this.progress.set('');
     } catch (err) {
       this.progress.set('');
       this.progressPercent.set(0);
@@ -447,6 +541,7 @@ export class ConvertComponent implements OnDestroy {
   private async convertPdfToImages(
     file: LoadedFile,
     format: 'png' | 'jpeg',
+    options: { readonly download: boolean } = { download: true },
   ): Promise<void> {
     this.progress.set('Opening PDF document…');
     this.progressPercent.set(15);
@@ -465,6 +560,8 @@ export class ConvertComponent implements OnDestroy {
         );
 
         const canvas = await this.renderPageCanvas(i);
+        const width = canvas.width;
+        const height = canvas.height;
         try {
           const blob = await canvasToBlob(canvas, mime, 0.92);
           const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -472,6 +569,8 @@ export class ConvertComponent implements OnDestroy {
             name: `${baseName}-page-${i}.${extension}`,
             blob,
             bytes,
+            width,
+            height,
           });
         } finally {
           releaseCanvas(canvas);
@@ -482,22 +581,51 @@ export class ConvertComponent implements OnDestroy {
         throw new Error('No pages could be rendered from this PDF.');
       }
 
-      if (pages.length === 1) {
-        this.downloads.download(pages[0].blob, pages[0].name);
-      } else {
-        const entries: ZipEntry[] = pages.map((page) => ({
-          path: page.name,
-          data: page.bytes,
-        }));
-        const zip = createZipBlob(entries);
-        this.downloads.download(zip, `${baseName}-${extension}.zip`);
-      }
-
-      this.toasts.success(
+      const downloadBlob =
         pages.length === 1
-          ? `Page exported as ${extension.toUpperCase()}.`
-          : `${pages.length} pages exported as ${extension.toUpperCase()} images.`,
-      );
+          ? pages[0].blob
+          : createZipBlob(
+              pages.map(
+                (page): ZipEntry => ({
+                  path: page.name,
+                  data: page.bytes,
+                }),
+              ),
+            );
+      const downloadName =
+        pages.length === 1 ? pages[0].name : `${baseName}-${extension}.zip`;
+
+      if (options.download) {
+        this.downloads.download(downloadBlob, downloadName);
+        this.toasts.success(
+          pages.length === 1
+            ? `Page exported as ${extension.toUpperCase()}.`
+            : `${pages.length} pages exported as ${extension.toUpperCase()} images.`,
+        );
+      } else {
+        this.outputPreview.set({
+          kind: 'pages',
+          title: `Converted ${extension.toUpperCase()} Preview`,
+          icon: 'fa-solid fa-image',
+          metaLabel: `${pages.length} ${pages.length === 1 ? 'image' : 'images'} · ${extension.toUpperCase()} · ${formatBytes(downloadBlob.size)}`,
+          downloadLabel:
+            pages.length === 1
+              ? `Download .${extension}`
+              : `Download .zip (${pages.length})`,
+          fileName: downloadName,
+          blob: downloadBlob,
+          pages: pages.map((p, idx) => ({
+            id: `${extension}-${idx}`,
+            label: `Page ${idx + 1} of ${pages.length} · ${p.name}`,
+            dimensionsLabel: `${p.width} × ${p.height} px · ${formatBytes(p.blob.size)}`,
+            blob: p.blob,
+            fileName: p.name,
+          })),
+        });
+        this.toasts.success(
+          `Preview ready (${pages.length} ${pages.length === 1 ? 'image' : 'images'}).`,
+        );
+      }
     } finally {
       this.resetProcessingViewer();
     }
@@ -505,7 +633,10 @@ export class ConvertComponent implements OnDestroy {
 
   // ── PDF → text / Word ─────────────────────────────────────────────────────
 
-  private async convertPdfToTextOcr(file: LoadedFile): Promise<void> {
+  private async convertPdfToTextOcr(
+    file: LoadedFile,
+    options: { readonly download: boolean } = { download: true },
+  ): Promise<void> {
     this.progress.set('Opening PDF document…');
     this.progressPercent.set(15);
 
@@ -550,13 +681,28 @@ export class ConvertComponent implements OnDestroy {
       );
     }
 
-    this.extractedText.set(textOutput);
     const textBlob = new Blob([textOutput], {
       type: 'text/plain;charset=utf-8',
     });
     const outName = file.name.replace(/\.pdf$/i, '') + '.txt';
-    this.downloads.download(textBlob, outName);
-    this.toasts.success('Text extracted successfully!');
+
+    if (options.download) {
+      this.downloads.download(textBlob, outName);
+      this.toasts.success(`Text extracted and downloaded as "${outName}"!`);
+    } else {
+      const charCount = textOutput.length.toLocaleString();
+      this.outputPreview.set({
+        kind: 'text',
+        title: 'Extracted Text Preview',
+        icon: 'fa-solid fa-file-lines',
+        metaLabel: `${totalPages} ${totalPages === 1 ? 'page' : 'pages'} · ${charCount} characters`,
+        downloadLabel: 'Download .txt',
+        fileName: outName,
+        blob: textBlob,
+        text: textOutput,
+      });
+      this.toasts.success('Text preview ready! Review below or download .txt.');
+    }
   }
 
   private async convertPdfToWord(
@@ -585,14 +731,6 @@ export class ConvertComponent implements OnDestroy {
         );
       }
 
-      this.wordPreview.set({
-        model: result.model,
-        blob: result.blob,
-        fileName: outName,
-        preset,
-        ocrPages: result.ocrPages,
-      });
-
       const details: string[] = [
         `${result.stats.pageCount} ${result.stats.pageCount === 1 ? 'page' : 'pages'}`,
       ];
@@ -616,6 +754,13 @@ export class ConvertComponent implements OnDestroy {
           `Converted to "${outName}" (${details.join(' · ')})!`,
         );
       } else {
+        this.wordPreview.set({
+          model: result.model,
+          blob: result.blob,
+          fileName: outName,
+          preset,
+          ocrPages: result.ocrPages,
+        });
         this.toasts.success(
           `Preview ready (${details.join(' · ')}). Review pages below or download .docx.`,
         );
@@ -720,18 +865,17 @@ export class ConvertComponent implements OnDestroy {
     const model = analyzePdfLayout(rawPages, { title: docTitle, mode: 'flow' });
     const docxBlob = createStructuredDocxBlob(model);
 
-    this.wordPreview.set({
-      model,
-      blob: docxBlob,
-      fileName: outName,
-      preset,
-      ocrPages,
-    });
-
     if (options.download) {
       this.downloads.download(docxBlob, outName);
       this.toasts.success(`Successfully converted to "${outName}"!`);
     } else {
+      this.wordPreview.set({
+        model,
+        blob: docxBlob,
+        fileName: outName,
+        preset,
+        ocrPages,
+      });
       this.toasts.success('Preview ready! Review pages below or download .docx.');
     }
   }
@@ -766,7 +910,10 @@ export class ConvertComponent implements OnDestroy {
 
   // ── Images → PDF ──────────────────────────────────────────────────────────
 
-  private async convertImagesToPdf(files: LoadedFile[]): Promise<void> {
+  private async convertImagesToPdf(
+    files: LoadedFile[],
+    options: { readonly download: boolean } = { download: true },
+  ): Promise<void> {
     this.progress.set('Creating PDF document…');
     this.progressPercent.set(10);
 
@@ -775,6 +922,7 @@ export class ConvertComponent implements OnDestroy {
     doc.setCreator('iPDFEditor');
 
     const failures: string[] = [];
+    const previewPages: ConvertPreviewPageItem[] = [];
     let embeddedCount = 0;
 
     for (let i = 0; i < files.length; i++) {
@@ -804,6 +952,17 @@ export class ConvertComponent implements OnDestroy {
           height,
         });
         embeddedCount++;
+
+        if (!options.download) {
+          previewPages.push({
+            id: `img-pdf-${i}`,
+            label: `Page ${embeddedCount} · ${file.name}`,
+            dimensionsLabel: `${(width / 72).toFixed(1)}" × ${(height / 72).toFixed(1)}"`,
+            blob: new Blob([file.data], {
+              type: file.file.type || 'image/png',
+            }),
+          });
+        }
       } catch (err) {
         console.warn('[ConvertComponent] Failed to embed image:', file.name, err);
         failures.push(file.name);
@@ -823,14 +982,37 @@ export class ConvertComponent implements OnDestroy {
 
     const pdfBytes = await doc.save();
     const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
-    this.downloads.download(blob, 'converted-images.pdf');
+    const outName = 'converted-images.pdf';
 
-    if (failures.length) {
-      this.toasts.warning(
-        `Converted ${embeddedCount} image(s). Skipped: ${failures.join(', ')}.`,
-      );
+    if (options.download) {
+      this.downloads.download(blob, outName);
+      if (failures.length) {
+        this.toasts.warning(
+          `Converted ${embeddedCount} image(s). Skipped: ${failures.join(', ')}.`,
+        );
+      } else {
+        this.toasts.success('Images converted to PDF successfully!');
+      }
     } else {
-      this.toasts.success('Images converted to PDF successfully!');
+      this.outputPreview.set({
+        kind: 'pages',
+        title: 'Converted PDF Preview',
+        icon: 'fa-solid fa-file-pdf',
+        metaLabel: `${embeddedCount} ${embeddedCount === 1 ? 'page' : 'pages'} · ${formatBytes(blob.size)}`,
+        downloadLabel: 'Download .pdf',
+        fileName: outName,
+        blob,
+        pages: previewPages,
+      });
+      if (failures.length) {
+        this.toasts.warning(
+          `Preview ready (${embeddedCount} pages). Skipped: ${failures.join(', ')}.`,
+        );
+      } else {
+        this.toasts.success(
+          `PDF preview ready (${embeddedCount} ${embeddedCount === 1 ? 'page' : 'pages'}).`,
+        );
+      }
     }
   }
 
@@ -862,9 +1044,9 @@ export class ConvertComponent implements OnDestroy {
   }
 
   copyExtractedText(): void {
-    const text = this.extractedText();
-    if (!text) return;
-    navigator.clipboard.writeText(text).then(() => {
+    const preview = this.outputPreview();
+    if (!preview || preview.kind !== 'text') return;
+    navigator.clipboard.writeText(preview.text).then(() => {
       this.toasts.success('Text copied to clipboard!');
     });
   }

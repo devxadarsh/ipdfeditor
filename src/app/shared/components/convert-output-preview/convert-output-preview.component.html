@@ -1,0 +1,108 @@
+@if (previewSignal(); as data) {
+  <section class="convert-preview" [attr.aria-label]="data.title">
+    <!-- Top Preview Toolbar -->
+    <div class="convert-preview__toolbar">
+      <div class="convert-preview__title-group">
+        <i class="convert-preview__icon" [ngClass]="data.icon"></i>
+        <div>
+          <h3 class="convert-preview__title">{{ data.title }}</h3>
+          <div class="convert-preview__meta">{{ data.metaLabel }}</div>
+        </div>
+      </div>
+
+      <div class="convert-preview__controls">
+        @if (data.kind === 'pages') {
+          <div class="convert-preview__zoom" role="group" aria-label="Preview zoom">
+            @for (z of ['fit', '75', '100', '125']; track z) {
+              <button
+                type="button"
+                class="convert-preview__ctrl-btn"
+                [class.convert-preview__ctrl-btn--active]="zoomMode() === z"
+                (click)="setZoom($any(z))"
+              >
+                {{ z === 'fit' ? 'Fit' : z + '%' }}
+              </button>
+            }
+          </div>
+        } @else {
+          <button
+            type="button"
+            class="pf-btn pf-btn--ghost pf-btn--sm"
+            [disabled]="refreshing"
+            (click)="copyTextClicked.emit()"
+          >
+            <i class="fa-solid fa-copy"></i>
+            <span>Copy Text</span>
+          </button>
+        }
+
+        <button
+          type="button"
+          class="pf-btn pf-btn--ghost pf-btn--sm"
+          [disabled]="refreshing"
+          (click)="refreshClicked.emit()"
+        >
+          @if (refreshing) {
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            <span>Refreshing…</span>
+          } @else {
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Refresh Preview</span>
+          }
+        </button>
+
+        <button
+          type="button"
+          class="pf-btn pf-btn--primary pf-btn--sm"
+          [disabled]="refreshing"
+          (click)="downloadClicked.emit()"
+        >
+          <i class="fa-solid fa-download"></i>
+          <span>{{ data.downloadLabel }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Preview Stage -->
+    @if (data.kind === 'text') {
+      <div class="convert-preview__stage convert-preview__stage--text">
+        <pre class="convert-preview__text">{{ data.text }}</pre>
+      </div>
+    } @else {
+      <div class="convert-preview__stage">
+        @for (page of data.pages; track page.id) {
+          <div class="convert-preview__page-wrap" [style.width]="imageMaxWidthCss()">
+            <div class="convert-preview__page-badge">
+              <span>{{ page.label }}</span>
+              <div class="convert-preview__page-badge-right">
+                @if (page.dimensionsLabel) {
+                  <span>{{ page.dimensionsLabel }}</span>
+                }
+                @if (page.fileName && data.pages.length > 1) {
+                  <button
+                    type="button"
+                    class="convert-preview__page-dl"
+                    (click)="pageDownloadClicked.emit(page)"
+                    [attr.aria-label]="'Download ' + page.fileName"
+                    title="Download this image"
+                  >
+                    <i class="fa-solid fa-download"></i>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="convert-preview__sheet-frame">
+              <img
+                class="convert-preview__img"
+                [src]="pageUrl(page.id)"
+                [alt]="page.label"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+}

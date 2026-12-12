@@ -204,23 +204,6 @@
             </div>
           }
 
-          <!-- OCR Extracted Text Preview -->
-          @if (extractedText()) {
-            <div class="convert-text-result">
-              <div class="convert-text-result__header">
-                <span class="convert-text-result__title">
-                  <i class="fa-solid fa-file-lines text-primary"></i>
-                  Extracted Document Text
-                </span>
-                <button type="button" class="pf-btn pf-btn--ghost pf-btn--sm" (click)="copyExtractedText()">
-                  <i class="fa-solid fa-copy"></i>
-                  <span>Copy Text</span>
-                </button>
-              </div>
-              <pre class="convert-text-result__content">{{ extractedText() }}</pre>
-            </div>
-          }
-
           <!-- Converted Word Preview -->
           @if (active() === 'pdf-word' && wordPreview(); as preview) {
             <app-docx-preview
@@ -228,61 +211,56 @@
               [fileName]="preview.fileName"
               [ocrPages]="preview.ocrPages"
               [refreshing]="converting()"
-              (refreshClicked)="previewWord()"
+              (refreshClicked)="previewCurrent()"
               (downloadClicked)="downloadWordPreview()"
             ></app-docx-preview>
           }
 
-          <!-- Action Button -->
+          <!-- Converted Output Preview (Text / PDF / PNG / JPG) -->
+          @if (active() !== 'pdf-word' && outputPreview(); as outPreview) {
+            <app-convert-output-preview
+              [preview]="outPreview"
+              [refreshing]="converting()"
+              (refreshClicked)="previewCurrent()"
+              (downloadClicked)="downloadOutputPreview()"
+              (copyTextClicked)="copyExtractedText()"
+              (pageDownloadClicked)="downloadSinglePreviewPage($event)"
+            ></app-convert-output-preview>
+          }
+
+          <!-- Action Bar (hidden once preview is open, since Refresh & Download live in top toolbar) -->
           <div class="tool-action-bar">
-            @if (active() === 'pdf-word') {
-              @if (!wordPreview()) {
-                <div class="convert-word-actions">
-                  <button
-                    class="pf-btn pf-btn--ghost pf-btn--xl convert-word-actions__preview"
-                    type="button"
-                    [disabled]="converting()"
-                    (click)="previewWord()"
-                  >
-                    @if (converting()) {
-                      <i class="fa-solid fa-spinner fa-spin"></i>
-                      <span>Building Preview…</span>
-                    } @else {
-                      <i class="fa-solid fa-eye"></i>
-                      <span>Preview Pages</span>
-                    }
-                  </button>
-                  <button
-                    class="pf-btn pf-btn--primary pf-btn--xl convert-word-actions__download"
-                    type="button"
-                    [disabled]="converting()"
-                    (click)="convert()"
-                  >
-                    @if (converting()) {
-                      <i class="fa-solid fa-spinner fa-spin"></i>
-                      <span>Converting Document…</span>
-                    } @else {
-                      <i [ngClass]="current.icon"></i>
-                      <span>Convert &amp; Download DOCX</span>
-                    }
-                  </button>
-                </div>
-              }
-            } @else {
-              <button
-                class="pf-btn pf-btn--primary pf-btn--xl w-100"
-                type="button"
-                [disabled]="converting()"
-                (click)="convert()"
-              >
-                @if (converting()) {
-                  <i class="fa-solid fa-spinner fa-spin"></i>
-                  <span>Converting Document…</span>
-                } @else {
-                  <i [ngClass]="current.icon"></i>
-                  <span>Convert to {{ current.badge }}</span>
-                }
-              </button>
+            @if (!hasActivePreview) {
+              <div class="convert-word-actions">
+                <button
+                  class="pf-btn pf-btn--ghost pf-btn--xl convert-word-actions__preview"
+                  type="button"
+                  [disabled]="converting()"
+                  (click)="previewCurrent()"
+                >
+                  @if (converting()) {
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Building Preview…</span>
+                  } @else {
+                    <i class="fa-solid fa-eye"></i>
+                    <span>{{ previewButtonLabel }}</span>
+                  }
+                </button>
+                <button
+                  class="pf-btn pf-btn--primary pf-btn--xl convert-word-actions__download"
+                  type="button"
+                  [disabled]="converting()"
+                  (click)="convert()"
+                >
+                  @if (converting()) {
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Converting Document…</span>
+                  } @else {
+                    <i [ngClass]="current.icon"></i>
+                    <span>Convert &amp; Download {{ current.badge }}</span>
+                  }
+                </button>
+              </div>
             }
             <p class="convert-note pf-text-muted">
               <i class="fa-solid fa-shield-halved"></i>
@@ -317,8 +295,5 @@
         </div>
       </div>
     </div>
-
-    <!-- Comprehensive On-Page SEO Section -->
-    <app-tool-seo-content [config]="currentSeoConfig()"></app-tool-seo-content>
   </div>
 </section>

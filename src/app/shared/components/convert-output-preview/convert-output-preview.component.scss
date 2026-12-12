@@ -1,0 +1,198 @@
+.convert-preview {
+  background: var(--pf-surface-container-lowest);
+  border: 1px solid var(--pf-outline-variant);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.convert-preview__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--pf-surface-container-low);
+  border-bottom: 1px solid var(--pf-outline-variant);
+}
+
+.convert-preview__title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.convert-preview__icon {
+  font-size: 22px;
+  color: var(--pf-primary);
+  flex-shrink: 0;
+
+  &.fa-file-pdf {
+    color: #e11d48;
+  }
+
+  &.fa-image,
+  &.fa-file-image {
+    color: #059669;
+  }
+}
+
+.convert-preview__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pf-on-surface);
+}
+
+.convert-preview__meta {
+  font-size: 12px;
+  color: var(--pf-on-surface-variant);
+  margin-top: 2px;
+}
+
+.convert-preview__controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.convert-preview__zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--pf-surface-container);
+  border: 1px solid var(--pf-outline-variant);
+}
+
+.convert-preview__ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pf-on-surface-variant);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--pf-surface-container-high);
+    color: var(--pf-on-surface);
+  }
+
+  &--active {
+    background: var(--pf-primary);
+    color: var(--pf-on-primary);
+
+    &:hover:not(:disabled) {
+      background: var(--pf-primary);
+      color: var(--pf-on-primary);
+    }
+  }
+}
+
+.convert-preview__stage {
+  padding: 14px 12px;
+  background: var(--pf-surface-container);
+  height: clamp(560px, 84dvh, 1120px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+
+  @media (max-width: 768px) {
+    height: clamp(460px, 78dvh, 840px);
+    padding: 10px 8px;
+  }
+
+  &--text {
+    align-items: stretch;
+    padding: 0;
+    background: var(--pf-surface-container-lowest);
+  }
+}
+
+.convert-preview__text {
+  margin: 0;
+  padding: 18px 20px;
+  font-family: var(--pf-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--pf-on-surface);
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 100%;
+}
+
+.convert-preview__page-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.convert-preview__page-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--pf-on-surface-variant);
+  padding: 0 2px;
+  gap: 8px;
+}
+
+.convert-preview__page-badge-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.convert-preview__page-dl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-surface-container-lowest);
+  color: var(--pf-on-surface-variant);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--pf-primary);
+    border-color: var(--pf-primary);
+    color: var(--pf-on-primary);
+  }
+}
+
+.convert-preview__sheet-frame {
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.12),
+    0 8px 24px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.convert-preview__img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
