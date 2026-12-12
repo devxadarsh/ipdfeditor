@@ -25,48 +25,6 @@
       </div>
 
       <div class="docx-preview__controls">
-        @if (totalPages() > 1) {
-          <div class="docx-preview__pager" role="group" aria-label="Page navigation">
-            <button
-              type="button"
-              class="docx-preview__ctrl-btn"
-              [disabled]="showAllPages() || currentPageIndex() === 0"
-              (click)="prevPage()"
-              title="Previous page"
-              aria-label="Previous page"
-            >
-              <i class="fa-solid fa-chevron-left"></i>
-            </button>
-            <span class="docx-preview__page-indicator">
-              @if (showAllPages()) {
-                All {{ totalPages() }} pages
-              } @else {
-                Page {{ currentPageIndex() + 1 }} / {{ totalPages() }}
-              }
-            </span>
-            <button
-              type="button"
-              class="docx-preview__ctrl-btn"
-              [disabled]="showAllPages() || currentPageIndex() >= totalPages() - 1"
-              (click)="nextPage()"
-              title="Next page"
-              aria-label="Next page"
-            >
-              <i class="fa-solid fa-chevron-right"></i>
-            </button>
-            <button
-              type="button"
-              class="docx-preview__ctrl-btn"
-              [class.docx-preview__ctrl-btn--active]="showAllPages()"
-              (click)="toggleAllPages()"
-              title="Toggle all pages view"
-            >
-              <i class="fa-solid fa-layer-group"></i>
-              <span>All</span>
-            </button>
-          </div>
-        }
-
         <div class="docx-preview__zoom" role="group" aria-label="Preview zoom">
           @for (z of ['fit', '75', '100', '125']; track z) {
             <button
@@ -82,7 +40,23 @@
 
         <button
           type="button"
+          class="pf-btn pf-btn--ghost pf-btn--sm"
+          [disabled]="refreshing"
+          (click)="refreshClicked.emit()"
+        >
+          @if (refreshing) {
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            <span>Refreshing…</span>
+          } @else {
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Refresh Preview</span>
+          }
+        </button>
+
+        <button
+          type="button"
           class="pf-btn pf-btn--primary pf-btn--sm"
+          [disabled]="refreshing"
           (click)="downloadClicked.emit()"
         >
           <i class="fa-solid fa-download"></i>
@@ -161,7 +135,7 @@
           <p
             class="docx-preview__para"
             [class.docx-preview__para--tab]="hasTabSplit(block)"
-            [style]="paragraphStyle(block)"
+            [style]="paragraphStyle(block, $index > 0 ? blocks[$index - 1] : null, $index + 1 < blocks.length ? blocks[$index + 1] : null)"
             [style.justify-content]="hasTabSplit(block) && isLeftTabStop(block) ? 'flex-start' : null"
           >
             @if (hasTabSplit(block)) {
@@ -197,6 +171,7 @@
         @case ('table') {
           <table
             class="docx-preview__table"
+            [style.width]="px(tableWidthPt(block))"
             [style.margin-top]="px(block.spaceBeforePt)"
             [style.margin-bottom]="px(block.spaceAfterPt)"
             [style.margin-left]="px(block.indentLeftPt)"

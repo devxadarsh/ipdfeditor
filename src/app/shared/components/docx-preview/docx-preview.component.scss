@@ -11,8 +11,8 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 10px;
+  padding: 10px 14px;
   background: var(--pf-surface-container-low);
   border-bottom: 1px solid var(--pf-outline-variant);
 }
@@ -54,7 +54,6 @@
   gap: 8px;
 }
 
-.docx-preview__pager,
 .docx-preview__zoom {
   display: inline-flex;
   align-items: center;
@@ -113,7 +112,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 6px 14px;
   background: var(--pf-surface-container-lowest);
   border-bottom: 1px solid var(--pf-outline-variant);
   font-size: 12px;
@@ -152,14 +151,20 @@
 
 /* ---- Page Canvas Stage ---- */
 .docx-preview__stage {
-  padding: 20px 16px;
+  padding: 14px 12px;
   background: var(--pf-surface-container);
-  max-height: 760px;
+  height: clamp(560px, 84dvh, 1120px);
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
+
+  @media (max-width: 768px) {
+    height: clamp(460px, 78dvh, 840px);
+    padding: 10px 8px;
+  }
 }
 
 .docx-preview__page-wrap {
@@ -193,6 +198,9 @@
 
 .docx-preview__sheet {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   transform-origin: top left;
   box-sizing: border-box;
   background: #ffffff;
@@ -201,6 +209,7 @@
   text-rendering: geometricPrecision;
 
   &--exact {
+    display: block;
     padding: 0;
   }
 }
@@ -246,6 +255,7 @@
 }
 
 .docx-preview__table {
+  align-self: flex-start;
   border-collapse: collapse;
   table-layout: fixed;
   max-width: 100%;

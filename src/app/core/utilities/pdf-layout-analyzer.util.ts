@@ -2919,13 +2919,13 @@ function isCenteredLine(line: VisualLine, region: RegionBox): boolean {
   return Math.abs(leftMargin - rightMargin) <= Math.max(8, region.width * 0.03);
 }
 
-function findParagraphShading(
+function findParagraphShadingInfo(
   box: { x: number; y: number; right: number; bottom: number },
   rects: readonly PdfLayoutRect[],
-): string | undefined {
+): { readonly fill: string; readonly rect: PdfLayoutRect } | undefined {
   const bW = Math.max(1, box.right - box.x);
   const bH = Math.max(1, box.bottom - box.y);
-  let best: { fill: string; area: number } | null = null;
+  let best: { fill: string; rect: PdfLayoutRect; area: number } | null = null;
   for (const r of rects) {
     if (!r.fillColor || isNearWhite(r.fillColor)) continue;
     // Must contain most of the line vertically & horizontally, without being a giant page frame.
@@ -2934,11 +2934,18 @@ function findParagraphShading(
     if (ox / bW >= 0.7 && oy / bH >= 0.6) {
       const area = r.width * r.height;
       if (!best || area < best.area) {
-        best = { fill: rgbToHex(r.fillColor), area };
+        best = { fill: rgbToHex(r.fillColor), rect: r, area };
       }
     }
   }
-  return best?.fill;
+  return best ? { fill: best.fill, rect: best.rect } : undefined;
+}
+
+function findParagraphShading(
+  box: { x: number; y: number; right: number; bottom: number },
+  rects: readonly PdfLayoutRect[],
+): string | undefined {
+  return findParagraphShadingInfo(box, rects)?.fill;
 }
 
 function buildParagraphFromLines(
@@ -3126,7 +3133,27 @@ function buildParagraphFromLines(
     right: maxRight,
     bottom: last.bottom,
   };
-  const shadingFill = findParagraphShading(groupBox, rects);
+  const shadingInfo = findParagraphShadingInfo(groupBox, rects);
+  const shadingFill = shadingInfo?.fill;
+
+  // For shaded banner headings where the background rectangle starts at the left
+  // margin while the text is padded inside it (e.g. `Chapter 1: ...` inside a
+  // full-width navy bar), anchor `indentLeftPt` to the shading box's left edge
+  // and place the inner leading offset in `firstLineIndentPt` so `<w:shd>` spans
+  // the full banner width with the leading padding kept inside the shaded fill.
+  if (
+    shadingInfo &&
+    !insideTableCell &&
+    !listInfo.isList &&
+    lines.length === 1 &&
+    (alignment === 'left' || alignment === 'both')
+  ) {
+    const innerLeftPadPt = Math.round(minX - shadingInfo.rect.x);
+    if (innerLeftPadPt >= 3 && innerLeftPadPt <= 64) {
+      indentLeftPt = Math.max(0, Math.round(shadingInfo.rect.x - region.x));
+      firstLineIndentPt = innerLeftPadPt;
+    }
+  }
 
   return {
     kind: 'paragraph',
@@ -3980,4 +4007,113 @@ export function ocrWordsToRawPage(
     images: [],
     links: [],
   };
+}
+
+/**
+ * Converts Tesseract OCR word boxes recognized inside an embedded image into
+ * page-positioned `PdfLayoutTextRun` items mapped to the image's exact page
+ * coordinates, filtering out low-confidence photo noise and deduplicating
+ * against any native PDF text runs already overlapping the image.
+ */
+export function ocrWordsToImageRuns(
+  imageBox: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  },
+  canvasWidth: number,
+  canvasHeight: number,
+  words: readonly OcrWord[],
+  fallbackText = '',
+  existingRuns: readonly PdfLayoutTextRun[] = [],
+  minConfidence = 45,
+): PdfLayoutTextRun[] {
+  const sx = imageBox.width / Math.max(1, canvasWidth);
+  const sy = imageBox.height / Math.max(1, canvasHeight);
+  const candidates: PdfLayoutTextRun[] = [];
+
+  const overlapsExistingText = (cx: number, cy: number): boolean =>
+    existingRuns.some(
+      (r) =>
+        cx >= r.x - 1.5 &&
+        cx <= r.x + r.width + 1.5 &&
+        cy >= r.y - 1.5 &&
+        cy <= r.y + r.height + 1.5,
+    );
+
+  for (const w of words) {
+    const text = (w.text ?? '').trim();
+    if (!text) continue;
+    if (Number.isFinite(w.confidence) && w.confidence < minConfidence) {
+      continue;
+    }
+    const x = imageBox.x + w.x0 * sx;
+    const y = imageBox.y + w.y0 * sy;
+    const width = Math.max(1, (w.x1 - w.x0) * sx);
+    const height = Math.max(4, (w.y1 - w.y0) * sy);
+    if (overlapsExistingText(x + width / 2, y + height / 2)) {
+      continue;
+    }
+    const fontSize = Math.max(6, Math.min(48, height * 0.82));
+    candidates.push({
+      text,
+      x,
+      y,
+      width,
+      height,
+      baselineY: y + height * 0.85,
+      fontSize,
+      fontFamily: 'Calibri',
+      fontName: 'Calibri',
+      bold: false,
+      italic: false,
+      color: { r: 0, g: 0, b: 0, a: 255 },
+      angleDeg: 0,
+    });
+  }
+
+  if (candidates.length === 0 && fallbackText.trim()) {
+    const lines = fallbackText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const lineStep = Math.max(
+      11,
+      Math.min(18, imageBox.height / Math.max(1, lines.length + 1)),
+    );
+    let cursorY = imageBox.y + Math.min(8, lineStep * 0.4);
+    for (const line of lines) {
+      const cx = imageBox.x + Math.min(imageBox.width / 2, line.length * 3);
+      if (!overlapsExistingText(cx, cursorY + 6)) {
+        candidates.push({
+          text: line,
+          x: imageBox.x + 2,
+          y: cursorY,
+          width: Math.max(12, Math.min(imageBox.width - 4, line.length * 5.8)),
+          height: Math.min(13, lineStep * 0.85),
+          baselineY: cursorY + Math.min(11, lineStep * 0.72),
+          fontSize: Math.max(7.5, Math.min(11, lineStep * 0.72)),
+          fontFamily: 'Calibri',
+          fontName: 'Calibri',
+          bold: false,
+          italic: false,
+          color: { r: 0, g: 0, b: 0, a: 255 },
+          angleDeg: 0,
+        });
+      }
+      cursorY += lineStep;
+    }
+  }
+
+  // Require at least 3 alphanumeric characters so pure photographs with stray
+  // OCR punctuation artifacts remain preserved as images.
+  const alphaNumCount = candidates
+    .map((r) => r.text.replace(/[^a-zA-Z0-9]/g, '').length)
+    .reduce((a, b) => a + b, 0);
+  if (alphaNumCount < 3) {
+    return [];
+  }
+
+  return candidates;
 }

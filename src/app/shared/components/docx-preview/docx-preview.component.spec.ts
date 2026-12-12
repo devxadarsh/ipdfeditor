@@ -79,7 +79,7 @@ function sampleDoc(): DocxDocumentModel {
 }
 
 describe('DocxPreviewComponent', () => {
-  it('renders preserved fonts, navigates pages, and emits downloadClicked', () => {
+  it('renders preserved fonts, shows all pages in a scrollable view without pager controls, and emits downloadClicked', () => {
     TestBed.configureTestingModule({ imports: [DocxPreviewComponent] });
     const fixture = TestBed.createComponent(DocxPreviewComponent);
     const comp = fixture.componentInstance;
@@ -96,23 +96,27 @@ describe('DocxPreviewComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Multi-Font Preview');
+    expect(el.textContent).toContain('Page Two Landscape');
+    expect(el.textContent).toContain('Landscape');
     expect(el.textContent).toContain('Georgia');
     expect(el.textContent).toContain('Roboto');
     expect(el.textContent).toContain('Courier New');
-    expect(el.textContent).toContain('Page 1 / 2');
 
-    // Navigate to page 2
-    comp.nextPage();
-    fixture.detectChanges();
-    expect(el.textContent).toContain('Page Two Landscape');
-    expect(el.textContent).toContain('Landscape');
-
-    // Toggle all-pages view
-    comp.toggleAllPages();
-    fixture.detectChanges();
+    // All pages render immediately in the scrollable stage without previous/next/all buttons
     expect(el.querySelectorAll('.docx-preview__sheet').length).toBe(2);
+    expect(el.querySelector('.docx-preview__pager')).toBeNull();
+    expect(el.querySelector('[aria-label="Previous page"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Next page"]')).toBeNull();
 
-    // Download emission
+    // Refresh & Download emissions from top toolbar
+    let refreshed = false;
+    comp.refreshClicked.subscribe(() => {
+      refreshed = true;
+    });
+    const refreshBtn = el.querySelector<HTMLButtonElement>('.pf-btn--ghost');
+    refreshBtn?.click();
+    expect(refreshed).toBeTrue();
+
     let downloaded = false;
     comp.downloadClicked.subscribe(() => {
       downloaded = true;
@@ -120,5 +124,41 @@ describe('DocxPreviewComponent', () => {
     const downloadBtn = el.querySelector<HTMLButtonElement>('.pf-btn--primary');
     downloadBtn?.click();
     expect(downloaded).toBeTrue();
+  });
+
+  it('merges consecutive paragraphs with the same shadingFill into one seamless shaded block matching Word', () => {
+    TestBed.configureTestingModule({ imports: [DocxPreviewComponent] });
+    const fixture = TestBed.createComponent(DocxPreviewComponent);
+    const comp = fixture.componentInstance;
+
+    const p1 = {
+      kind: 'paragraph' as const,
+      alignment: 'center' as const,
+      spaceBeforePt: 18,
+      spaceAfterPt: 2,
+      indentLeftPt: 0,
+      indentRightPt: 0,
+      shadingFill: 'E8F1FC',
+      runs: [{ kind: 'text' as const, text: 'Spring Boot 3+ · Java 21', fontSizePt: 11 }],
+    };
+    const p2 = {
+      kind: 'paragraph' as const,
+      alignment: 'center' as const,
+      spaceBeforePt: 12,
+      spaceAfterPt: 0,
+      indentLeftPt: 0,
+      indentRightPt: 0,
+      shadingFill: 'E8F1FC',
+      runs: [{ kind: 'text' as const, text: 'Topics: Data Structures', fontSizePt: 11 }],
+    };
+
+    const s1 = comp.paragraphStyle(p1, null, p2);
+    const s2 = comp.paragraphStyle(p2, p1, null);
+
+    // No white gap between p1 and p2: margin-bottom on p1 is 0, margin-top on p2 is 0,
+    // and p2's padding-top absorbs (p1.spaceAfterPt + p2.spaceBeforePt) inside the background!
+    expect(s1['margin-bottom']).toBe('0');
+    expect(s2['margin-top']).toBe('0');
+    expect(parseFloat(s2['padding-top'])).toBeCloseTo((2 + 12) * (96 / 72), 1);
   });
 });

@@ -26,11 +26,13 @@ import {
 } from '../../core/utilities/pdf-layout-analyzer.util';
 import type {
   DocxDocumentModel,
-  DocxLayoutMode,
   PdfPageRawLayout,
 } from '../../core/models/docx-layout.models';
 import { DocxPreviewComponent } from '../../shared/components/docx-preview/docx-preview.component';
-import { PdfToWordService } from '../../core/services/pdf/pdf-to-word.service';
+import {
+  PdfToWordPreset,
+  PdfToWordService,
+} from '../../core/services/pdf/pdf-to-word.service';
 import { PdfRenderService } from '../../core/services/pdf/pdf-render.service';
 import { createZipBlob, ZipEntry } from '../../core/utilities/zip.util';
 import { formatBytes } from '../../core/utilities/file.util';
@@ -60,7 +62,7 @@ interface WordConversionPreview {
   readonly model: DocxDocumentModel;
   readonly blob: Blob;
   readonly fileName: string;
-  readonly mode: DocxLayoutMode;
+  readonly preset: PdfToWordPreset;
   readonly ocrPages: number;
 }
 
@@ -143,7 +145,7 @@ export class ConvertComponent implements OnDestroy {
   ];
 
   readonly active = signal<string>('pdf-word');
-  readonly wordLayoutMode = signal<DocxLayoutMode>('flow');
+  readonly wordPreset = signal<PdfToWordPreset>('editable');
   readonly wordPreview = signal<WordConversionPreview | null>(null);
   readonly selectedFiles = signal<LoadedFile[]>([]);
   readonly converting = signal<boolean>(false);
@@ -218,9 +220,9 @@ export class ConvertComponent implements OnDestroy {
     this.resetProcessingViewer();
   }
 
-  setWordLayoutMode(mode: DocxLayoutMode): void {
-    if (this.wordLayoutMode() === mode || this.converting()) return;
-    this.wordLayoutMode.set(mode);
+  setWordPreset(preset: PdfToWordPreset): void {
+    if (this.wordPreset() === preset || this.converting()) return;
+    this.wordPreset.set(preset);
     const hadPreview = this.wordPreview() !== null;
     this.wordPreview.set(null);
     if (hadPreview && this.selectedFiles().length > 0) {
@@ -398,10 +400,10 @@ export class ConvertComponent implements OnDestroy {
     if (!files.length) return;
 
     const mode = this.active();
-    // If a preview matching the current layout mode is already ready, download immediately.
+    // If a preview matching the current conversion preset is already ready, download immediately.
     if (mode === 'pdf-word') {
       const cached = this.wordPreview();
-      if (cached && cached.mode === this.wordLayoutMode()) {
+      if (cached && cached.preset === this.wordPreset()) {
         this.downloadWordPreview();
         return;
       }
@@ -563,12 +565,14 @@ export class ConvertComponent implements OnDestroy {
   ): Promise<void> {
     const docTitle = file.name.replace(/\.pdf$/i, '') || 'document';
     const outName = `${docTitle}.docx`;
-    const mode = this.wordLayoutMode();
+    const preset = this.wordPreset();
+    const extractImageText = preset === 'ocr-editable';
 
     try {
       const result = await this.pdfToWord.convert(file.data, {
         title: docTitle,
-        mode,
+        mode: 'flow',
+        extractImageText,
         onProgress: (status, percent) => {
           this.progress.set(status);
           this.progressPercent.set(percent);
@@ -585,7 +589,7 @@ export class ConvertComponent implements OnDestroy {
         model: result.model,
         blob: result.blob,
         fileName: outName,
-        mode,
+        preset,
         ocrPages: result.ocrPages,
       });
 
@@ -655,7 +659,7 @@ export class ConvertComponent implements OnDestroy {
             0,
           );
 
-          if (chars >= MIN_TEXT_LAYER_CHARS) {
+          if (!extractImageText && chars >= MIN_TEXT_LAYER_CHARS) {
             rawPages.push(rawPage);
             continue;
           }
@@ -713,14 +717,14 @@ export class ConvertComponent implements OnDestroy {
       );
     }
 
-    const model = analyzePdfLayout(rawPages, { title: docTitle, mode });
+    const model = analyzePdfLayout(rawPages, { title: docTitle, mode: 'flow' });
     const docxBlob = createStructuredDocxBlob(model);
 
     this.wordPreview.set({
       model,
       blob: docxBlob,
       fileName: outName,
-      mode,
+      preset,
       ocrPages,
     });
 

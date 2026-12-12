@@ -1,6 +1,7 @@
 import {
   analyzePdfLayout,
   mapPdfFontToWord,
+  ocrWordsToImageRuns,
   ocrWordsToRawPage,
   pdfjsItemsToRawPage,
 } from './pdf-layout-analyzer.util';
@@ -808,5 +809,80 @@ describe('pdf-layout-analyzer.util', () => {
     // 5. Languages and Footer each stayed single-line tab-stop rows
     expect(plainLines).toContain('English Proficient\tHindi Native');
     expect(plainLines).toContain('www.enhancv.com\tPowered by');
+  });
+
+  it('maps OCR words recognized inside an embedded image to page coordinates while filtering low-confidence noise and overlapping native text', () => {
+    const existingNative = [run('Existing', 100, 200, 60, { fontSize: 12 })];
+    const imageBox = { x: 100, y: 200, width: 300, height: 150 };
+
+    const extracted = ocrWordsToImageRuns(
+      imageBox,
+      600,
+      300,
+      [
+        // Overlaps existing native text at (100..160, 200..214) -> deduplicated
+        { text: 'Existing', confidence: 95, x0: 10, y0: 4, x1: 110, y1: 28 },
+        // Low-confidence photo noise -> filtered out
+        { text: 'noise', confidence: 20, x0: 20, y0: 100, x1: 80, y1: 124 },
+        // Confident text inside image -> mapped to exact page coords
+        { text: 'Diagram', confidence: 92, x0: 40, y0: 120, x1: 160, y1: 150 },
+        { text: 'Label', confidence: 88, x0: 180, y0: 120, x1: 260, y1: 150 },
+      ],
+      '',
+      existingNative,
+    );
+
+    expect(extracted.length).toBe(2);
+    expect(extracted[0].text).toBe('Diagram');
+    expect(extracted[0].x).toBeCloseTo(120, 1);
+    expect(extracted[0].y).toBeCloseTo(260, 1);
+    expect(extracted[1].text).toBe('Label');
+    expect(extracted[1].x).toBeCloseTo(190, 1);
+
+    // Pure photograph with only 1-2 noisy characters returns empty so the image is kept intact
+    const photoNoise = ocrWordsToImageRuns(
+      imageBox,
+      600,
+      300,
+      [{ text: '.', confidence: 80, x0: 50, y0: 50, x1: 54, y1: 54 }],
+    );
+    expect(photoNoise.length).toBe(0);
+  });
+
+  it('preserves leading inner padding on full-width shaded chapter banners instead of shifting the background right', () => {
+    const navyBanner: PdfLayoutRect = {
+      x: 54,
+      y: 72,
+      width: 504,
+      height: 28,
+      fillColor: { r: 15, g: 43, b: 91, a: 255 },
+      strokeColor: null,
+      strokeWidth: 0,
+    };
+    const page = makePage({
+      width: 612,
+      height: 792,
+      rects: [navyBanner],
+      textRuns: [
+        // Text starts 16pt inside the navy banner (x=70 vs banner x=54)
+        run('Chapter 1: Redis Fundamentals – From Zero to Expert', 70, 78, 390, {
+          fontSize: 16,
+          bold: true,
+          color: { r: 255, g: 255, b: 255, a: 255 },
+        }),
+        run('1.1 What Is Redis? (And Why Did the World Adopt It?)', 54, 128, 340, {
+          fontSize: 13,
+          bold: true,
+        }),
+      ],
+    });
+
+    const doc = analyzePdfLayout([page]);
+    const bannerPara = doc.pages[0].blocks[0] as DocxParagraphBlock;
+    expect(bannerPara.shadingFill).toBe('0F2B5B');
+    // Shading box stays anchored at the banner's left margin (0pt indent), while
+    // the 16pt leading inner padding is preserved via firstLineIndentPt.
+    expect(bannerPara.indentLeftPt).toBe(0);
+    expect(bannerPara.firstLineIndentPt).toBe(16);
   });
 });

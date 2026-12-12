@@ -21,6 +21,7 @@ import type {
   DocxPageModel,
   DocxParagraphBlock,
   DocxRun,
+  DocxTableBlock,
   DocxTableCell,
   DocxTextRun,
 } from '../../../core/models/docx-layout.models';
@@ -42,14 +43,14 @@ export class DocxPreviewComponent implements OnChanges, AfterViewInit, OnDestroy
   @Input({ required: true }) document!: DocxDocumentModel;
   @Input() fileName = 'converted.docx';
   @Input() ocrPages = 0;
+  @Input() refreshing = false;
 
+  @Output() readonly refreshClicked = new EventEmitter<void>();
   @Output() readonly downloadClicked = new EventEmitter<void>();
 
   @ViewChild('stageEl') private stageEl?: ElementRef<HTMLDivElement>;
 
   readonly docSignal = signal<DocxDocumentModel | null>(null);
-  readonly currentPageIndex = signal<number>(0);
-  readonly showAllPages = signal<boolean>(false);
   readonly zoomMode = signal<PreviewZoomMode>('fit');
   readonly stageWidthPx = signal<number>(720);
 
@@ -58,12 +59,7 @@ export class DocxPreviewComponent implements OnChanges, AfterViewInit, OnDestroy
 
   readonly visiblePages = computed<readonly DocxPageModel[]>(() => {
     const doc = this.docSignal();
-    if (!doc || doc.pages.length === 0) return [];
-    if (this.showAllPages()) {
-      return doc.pages;
-    }
-    const idx = Math.max(0, Math.min(doc.pages.length - 1, this.currentPageIndex()));
-    return [doc.pages[idx]];
+    return doc?.pages ?? [];
   });
 
   readonly totalPages = computed(() => this.docSignal()?.pages.length ?? 0);
@@ -73,7 +69,6 @@ export class DocxPreviewComponent implements OnChanges, AfterViewInit, OnDestroy
       this.revokeImageUrls();
       this.registerDocumentImages(this.document);
       this.docSignal.set(this.document);
-      this.currentPageIndex.set(0);
     }
   }
 
@@ -97,21 +92,8 @@ export class DocxPreviewComponent implements OnChanges, AfterViewInit, OnDestroy
     this.revokeImageUrls();
   }
 
-  prevPage(): void {
-    this.currentPageIndex.update((i) => Math.max(0, i - 1));
-  }
-
-  nextPage(): void {
-    const max = Math.max(0, this.totalPages() - 1);
-    this.currentPageIndex.update((i) => Math.min(max, i + 1));
-  }
-
   setZoom(mode: PreviewZoomMode): void {
     this.zoomMode.set(mode);
-  }
-
-  toggleAllPages(): void {
-    this.showAllPages.update((v) => !v);
   }
 
   pageWidthPx(page: DocxPageModel): number {
@@ -127,9 +109,9 @@ export class DocxPreviewComponent implements OnChanges, AfterViewInit, OnDestroy
     if (mode === '75') return 0.75;
     if (mode === '100') return 1;
     if (mode === '125') return 1.25;
-    const avail = Math.max(240, this.stageWidthPx() - 32);
+    const avail = Math.max(240, this.stageWidthPx() - 24);
     const natural = this.pageWidthPx(page);
-    return Math.min(1, avail / Math.max(1, natural));
+    return Math.min(1.15, avail / Math.max(1, natural));
   }
 
   scaledWidthPx(page: DocxPageModel): number {
@@ -198,19 +180,39 @@ export class DocxPreviewComponent implements OnChanges, AfterViewInit, OnDestroy
     return `${px.toFixed(2)}px solid #${border.color}`;
   }
 
-  paragraphStyle(block: DocxParagraphBlock): Record<string, string> {
+  paragraphStyle(
+    block: DocxParagraphBlock,
+    prevBlock?: DocxBlock | null,
+    nextBlock?: DocxBlock | null,
+  ): Record<string, string> {
+    let maxRunSize = 0;
+    let firstRunFont: string | undefined;
+    for (const r of block.runs) {
+      if (r.kind === 'text') {
+        if (!firstRunFont && r.fontFamily) firstRunFont = r.fontFamily;
+        if (r.fontSizePt && r.fontSizePt > maxRunSize) {
+          maxRunSize = r.fontSizePt;
+        }
+      }
+    }
+    const effectiveFontSizePt =
+      maxRunSize || this.docSignal()?.defaultFontSizePt || 11;
+
     const style: Record<string, string> = {
       'text-align': block.alignment === 'both' ? 'justify' : block.alignment,
       'margin-top': `${(block.spaceBeforePt * PX_PER_PT).toFixed(1)}px`,
       'margin-bottom': `${(block.spaceAfterPt * PX_PER_PT).toFixed(1)}px`,
       'padding-left': `${(block.indentLeftPt * PX_PER_PT).toFixed(1)}px`,
       'padding-right': `${(block.indentRightPt * PX_PER_PT).toFixed(1)}px`,
-      'font-family': this.cssFontStack(this.docSignal()?.defaultFont),
-      'font-size': `${((this.docSignal()?.defaultFontSizePt ?? 11) * PX_PER_PT).toFixed(1)}px`,
+      'font-family': this.cssFontStack(
+        firstRunFont || this.docSignal()?.defaultFont,
+      ),
+      'font-size': `${(effectiveFontSizePt * PX_PER_PT).toFixed(1)}px`,
     };
 
     if (block.lineHeightPt && block.lineHeightPt >= 6) {
-      style['line-height'] = `${(block.lineHeightPt * PX_PER_PT).toFixed(1)}px`;
+      const safeLinePt = Math.max(effectiveFontSizePt * 1.05, block.lineHeightPt);
+      style['line-height'] = `${(safeLinePt * PX_PER_PT).toFixed(1)}px`;
     } else {
       style['line-height'] = '1.18';
     }
@@ -221,15 +223,40 @@ export class DocxPreviewComponent implements OnChanges, AfterViewInit, OnDestroy
       style['text-indent'] = `${(block.firstLineIndentPt * PX_PER_PT).toFixed(1)}px`;
     }
 
+    // Match Word / Apple Pages `<w:shd>` behavior: consecutive paragraphs with
+    // the exact same fill merge into one seamless shaded block (filling the
+    // inter-paragraph vertical gap with the background color rather than white).
     if (block.shadingFill) {
+      const prevSameShade =
+        prevBlock?.kind === 'paragraph' &&
+        !prevBlock.frame &&
+        prevBlock.shadingFill === block.shadingFill;
+      const nextSameShade =
+        nextBlock?.kind === 'paragraph' &&
+        !nextBlock.frame &&
+        nextBlock.shadingFill === block.shadingFill;
+
       style['background-color'] = `#${block.shadingFill}`;
-      style['padding-top'] = '2px';
-      style['padding-bottom'] = '2px';
+      if (prevSameShade) {
+        const seamGapPt =
+          (prevBlock.spaceAfterPt || 0) + (block.spaceBeforePt || 0);
+        style['margin-top'] = '0';
+        style['padding-top'] = `${(seamGapPt * PX_PER_PT).toFixed(1)}px`;
+      } else {
+        style['padding-top'] = nextSameShade ? '4px' : '2px';
+      }
+
+      if (nextSameShade) {
+        style['margin-bottom'] = '0';
+        style['padding-bottom'] = '0';
+      } else {
+        style['padding-bottom'] = prevSameShade ? '4px' : '2px';
+      }
     }
 
     if (block.bottomBorder) {
       style['border-bottom'] = this.borderCss(block.bottomBorder);
-      style['padding-bottom'] = '3px';
+      style['padding-bottom'] = '2.5px';
     }
 
     if (block.leftBorder) {
@@ -247,6 +274,10 @@ export class DocxPreviewComponent implements OnChanges, AfterViewInit, OnDestroy
     }
 
     return style;
+  }
+
+  tableWidthPt(block: DocxTableBlock): number {
+    return block.columnWidthsPt.reduce((sum, w) => sum + w, 0);
   }
 
   runStyle(run: DocxTextRun): Record<string, string> {

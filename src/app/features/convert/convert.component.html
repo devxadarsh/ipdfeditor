@@ -136,19 +136,19 @@
             </button>
           </div>
 
-          <!-- PDF → Word Layout Fidelity Selector -->
+          <!-- PDF → Word Conversion Mode Selector -->
           @if (active() === 'pdf-word') {
             <fieldset class="convert-layout-options">
-              <legend class="convert-layout-options__legend">Layout Fidelity</legend>
-              <div class="convert-layout-grid" role="radiogroup" aria-label="Word layout mode">
+              <legend class="convert-layout-options__legend">Conversion Mode</legend>
+              <div class="convert-layout-grid" role="radiogroup" aria-label="Word conversion mode">
                 <button
                   type="button"
                   role="radio"
                   class="convert-layout-card"
-                  [class.convert-layout-card--active]="wordLayoutMode() === 'flow'"
-                  [attr.aria-checked]="wordLayoutMode() === 'flow'"
+                  [class.convert-layout-card--active]="wordPreset() === 'editable'"
+                  [attr.aria-checked]="wordPreset() === 'editable'"
                   [disabled]="converting()"
-                  (click)="setWordLayoutMode('flow')"
+                  (click)="setWordPreset('editable')"
                 >
                   <div class="convert-layout-card__head">
                     <i class="fa-solid fa-align-left"></i>
@@ -156,7 +156,7 @@
                     <span class="convert-layout-card__tag">Recommended</span>
                   </div>
                   <p class="convert-layout-card__desc">
-                    Rebuilds headings, paragraphs, tables, multi-column sections, fonts, colors, links, and embedded images into naturally reflowable Word content.
+                    Rebuilds headings, paragraphs, tables, code blocks, multi-column sections, fonts, colors, links, and embedded images into naturally editable Word content.
                   </p>
                 </button>
 
@@ -164,17 +164,17 @@
                   type="button"
                   role="radio"
                   class="convert-layout-card"
-                  [class.convert-layout-card--active]="wordLayoutMode() === 'exact'"
-                  [attr.aria-checked]="wordLayoutMode() === 'exact'"
+                  [class.convert-layout-card--active]="wordPreset() === 'ocr-editable'"
+                  [attr.aria-checked]="wordPreset() === 'ocr-editable'"
                   [disabled]="converting()"
-                  (click)="setWordLayoutMode('exact')"
+                  (click)="setWordPreset('ocr-editable')"
                 >
                   <div class="convert-layout-card__head">
-                    <i class="fa-solid fa-object-group"></i>
-                    <span class="convert-layout-card__title">Exact Page Layout</span>
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span class="convert-layout-card__title">OCR + Editable</span>
                   </div>
                   <p class="convert-layout-card__desc">
-                    Places editable text frames at exact PDF coordinates over non-text page graphics. Best for flyers, forms, and complex visual designs in Word or LibreOffice.
+                    Preserves editable layout and runs local in-browser OCR on scanned pages and embedded images so text inside screenshots, photos, and diagrams becomes editable too.
                   </p>
                 </button>
               </div>
@@ -227,6 +227,8 @@
               [document]="preview.model"
               [fileName]="preview.fileName"
               [ocrPages]="preview.ocrPages"
+              [refreshing]="converting()"
+              (refreshClicked)="previewWord()"
               (downloadClicked)="downloadWordPreview()"
             ></app-docx-preview>
           }
@@ -234,36 +236,38 @@
           <!-- Action Button -->
           <div class="tool-action-bar">
             @if (active() === 'pdf-word') {
-              <div class="convert-word-actions">
-                <button
-                  class="pf-btn pf-btn--ghost pf-btn--xl convert-word-actions__preview"
-                  type="button"
-                  [disabled]="converting()"
-                  (click)="previewWord()"
-                >
-                  @if (converting()) {
-                    <i class="fa-solid fa-spinner fa-spin"></i>
-                    <span>Building Preview…</span>
-                  } @else {
-                    <i class="fa-solid fa-eye"></i>
-                    <span>{{ wordPreview() ? 'Refresh Preview' : 'Preview Pages' }}</span>
-                  }
-                </button>
-                <button
-                  class="pf-btn pf-btn--primary pf-btn--xl convert-word-actions__download"
-                  type="button"
-                  [disabled]="converting()"
-                  (click)="convert()"
-                >
-                  @if (converting()) {
-                    <i class="fa-solid fa-spinner fa-spin"></i>
-                    <span>Converting Document…</span>
-                  } @else {
-                    <i [ngClass]="current.icon"></i>
-                    <span>{{ wordPreview() ? 'Download DOCX' : 'Convert & Download DOCX' }}</span>
-                  }
-                </button>
-              </div>
+              @if (!wordPreview()) {
+                <div class="convert-word-actions">
+                  <button
+                    class="pf-btn pf-btn--ghost pf-btn--xl convert-word-actions__preview"
+                    type="button"
+                    [disabled]="converting()"
+                    (click)="previewWord()"
+                  >
+                    @if (converting()) {
+                      <i class="fa-solid fa-spinner fa-spin"></i>
+                      <span>Building Preview…</span>
+                    } @else {
+                      <i class="fa-solid fa-eye"></i>
+                      <span>Preview Pages</span>
+                    }
+                  </button>
+                  <button
+                    class="pf-btn pf-btn--primary pf-btn--xl convert-word-actions__download"
+                    type="button"
+                    [disabled]="converting()"
+                    (click)="convert()"
+                  >
+                    @if (converting()) {
+                      <i class="fa-solid fa-spinner fa-spin"></i>
+                      <span>Converting Document…</span>
+                    } @else {
+                      <i [ngClass]="current.icon"></i>
+                      <span>Convert &amp; Download DOCX</span>
+                    }
+                  </button>
+                </div>
+              }
             } @else {
               <button
                 class="pf-btn pf-btn--primary pf-btn--xl w-100"
