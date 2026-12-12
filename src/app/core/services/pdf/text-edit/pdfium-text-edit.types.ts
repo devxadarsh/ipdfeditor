@@ -199,7 +199,11 @@ export interface PdfNativeTextRender {
 
 /** Comlink worker API. */
 export interface PdfTextEditWorkerApi {
-  open(bytes: ArrayBuffer, wasmUrl: string): Promise<PdfNativeTextOpenResult>;
+  open(
+    bytes: ArrayBuffer,
+    wasmUrl: string,
+    onProgress?: (percent: number) => void,
+  ): Promise<PdfNativeTextOpenResult>;
   /** Font families present in the open document (cached by the worker). */
   listFonts(): Promise<PdfNativeFontFamilyInfo[]>;
   /**

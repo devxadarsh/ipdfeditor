@@ -1,0 +1,145 @@
+@let nt = nativeTarget();
+@let disabled = controlsDisabled();
+
+<div class="mob-nt__row">
+  <span class="mob-nt__label">{{ nt ? 'Style:' : 'Tap text:' }}</span>
+  <button
+    type="button"
+    class="mob-nt__pill"
+    [class.mob-nt__pill--active]="nt?.style?.bold"
+    [disabled]="disabled"
+    (click)="toggleFlag('bold')"
+    title="Bold"
+    aria-label="Bold"
+  >
+    <i class="fa-solid fa-bold"></i>
+  </button>
+  <button
+    type="button"
+    class="mob-nt__pill"
+    [class.mob-nt__pill--active]="nt?.style?.italic"
+    [disabled]="disabled"
+    (click)="toggleFlag('italic')"
+    title="Italic"
+    aria-label="Italic"
+  >
+    <i class="fa-solid fa-italic"></i>
+  </button>
+  <button
+    type="button"
+    class="mob-nt__pill"
+    [class.mob-nt__pill--active]="nt?.style?.underline"
+    [disabled]="disabled"
+    (click)="toggleFlag('underline')"
+    title="Underline"
+    aria-label="Underline"
+  >
+    <i class="fa-solid fa-underline"></i>
+  </button>
+  <button
+    type="button"
+    class="mob-nt__pill"
+    [class.mob-nt__pill--active]="nt?.style?.strikethrough"
+    [disabled]="disabled"
+    (click)="toggleFlag('strikethrough')"
+    title="Strikethrough"
+    aria-label="Strikethrough"
+  >
+    <i class="fa-solid fa-strikethrough"></i>
+  </button>
+
+  <span class="mob-nt__divider" aria-hidden="true"></span>
+
+  <button
+    type="button"
+    class="mob-nt__pill"
+    [class.mob-nt__pill--active]="nt?.align === 'left'"
+    [disabled]="disabled || !nt?.canAlign"
+    (click)="setAlign('left')"
+    title="Align Left"
+    aria-label="Align Left"
+  >
+    <i class="fa-solid fa-align-left"></i>
+  </button>
+  <button
+    type="button"
+    class="mob-nt__pill"
+    [class.mob-nt__pill--active]="nt?.align === 'center'"
+    [disabled]="disabled || !nt?.canAlign"
+    (click)="setAlign('center')"
+    title="Align Center"
+    aria-label="Align Center"
+  >
+    <i class="fa-solid fa-align-center"></i>
+  </button>
+  <button
+    type="button"
+    class="mob-nt__pill"
+    [class.mob-nt__pill--active]="nt?.align === 'right'"
+    [disabled]="disabled || !nt?.canAlign"
+    (click)="setAlign('right')"
+    title="Align Right"
+    aria-label="Align Right"
+  >
+    <i class="fa-solid fa-align-right"></i>
+  </button>
+
+  <span class="mob-nt__divider" aria-hidden="true"></span>
+
+  <span class="mob-nt__label">Size:</span>
+  @for (sz of fontSizePresets; track sz) {
+    <button
+      type="button"
+      class="mob-nt__pill"
+      [class.mob-nt__pill--active]="nt?.style?.fontSize === sz"
+      [disabled]="disabled"
+      (click)="setFontSize(sz)"
+      [attr.aria-label]="'Font size ' + sz + 'pt'"
+    >
+      {{ sz }}pt
+    </button>
+  }
+</div>
+
+<div class="mob-nt__row">
+  <span class="mob-nt__label">Color:</span>
+  @for (c of colorSwatches; track c) {
+    <button
+      type="button"
+      class="mob-nt__swatch"
+      [style.background-color]="c"
+      [class.mob-nt__swatch--active]="nt && currentColorHex() === c"
+      [disabled]="disabled"
+      (click)="setColor(c)"
+      [title]="c"
+      [attr.aria-label]="'Set text color to ' + c"
+    ></button>
+  }
+  <label
+    class="mob-nt__color-picker"
+    [class.mob-nt__color-picker--disabled]="disabled"
+    title="Custom text color"
+  >
+    <input
+      type="color"
+      [value]="currentColorHex()"
+      [disabled]="disabled"
+      (input)="setColor($any($event.target).value)"
+      aria-label="Custom text color"
+    />
+    <i class="fa-solid fa-eye-dropper"></i>
+  </label>
+
+  <span class="mob-nt__divider" aria-hidden="true"></span>
+
+  <button
+    type="button"
+    class="mob-nt__pill"
+    (click)="openFullOptions.emit()"
+    title="More font and layout options"
+    aria-label="More font and layout options"
+  >
+    <i class="fa-solid fa-sliders"></i>
+    <span>More</span>
+  </button>
+</div>

@@ -96,6 +96,7 @@ import {
 import { PdfPageComponent } from './components/pdf-page/pdf-page.component';
 import { EditorOverlayComponent } from './components/editor-overlay/editor-overlay.component';
 import { NativeTextEditComponent } from './components/native-text-edit/native-text-edit.component';
+import { MobileNativeTextBarComponent } from './components/mobile-native-text-bar/mobile-native-text-bar.component';
 import { NativePageRenderComponent } from './components/native-page-render/native-page-render.component';
 import { NativeTextBackdropComponent } from './components/native-text-backdrop/native-text-backdrop.component';
 import { PropertiesPanelComponent } from './components/properties-panel/properties-panel.component';
@@ -294,6 +295,7 @@ function nativeMeasureContext(): CanvasRenderingContext2D | null {
     PdfPageComponent,
     EditorOverlayComponent,
     NativeTextEditComponent,
+    MobileNativeTextBarComponent,
     NativeTextBackdropComponent,
     NativePageRenderComponent,
     PropertiesPanelComponent,
@@ -1315,7 +1317,8 @@ export class EditorComponent implements OnDestroy {
       t === 'circle' ||
       t === 'arrow' ||
       t === 'line' ||
-      t === 'text'
+      t === 'text' ||
+      t === 'content-edit'
     );
   });
 

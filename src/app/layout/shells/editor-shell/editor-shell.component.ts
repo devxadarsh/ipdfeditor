@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   computed,
   inject,
   signal,
@@ -20,6 +21,7 @@ import { DocumentStorageService } from '../../../core/services/storage/document-
 import { formatRelativeTime } from '../../../core/utilities/time.util';
 import { LoadedFile } from '../../../core/models/file.models';
 import { EditorStateService } from '../../../features/editor/state/editor-state.service';
+import { EditorViewportGuardService } from '../../../core/services/editor-viewport-guard.service';
 
 interface EditorNavItem {
   readonly label: string;
@@ -42,6 +44,8 @@ export class EditorShellComponent implements OnInit {
   private readonly state = inject(EditorStateService);
   private readonly recentFiles = inject(RecentFilesService);
   private readonly storage = inject(DocumentStorageService);
+  private readonly viewportGuard = inject(EditorViewportGuardService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly hasDocument = computed(
     () => this.files.currentFiles().length > 0,
@@ -102,6 +106,8 @@ export class EditorShellComponent implements OnInit {
   readonly redoLabel = this.state.redoLabel;
 
   async ngOnInit(): Promise<void> {
+    const releaseViewportGuard = this.viewportGuard.acquire();
+    this.destroyRef.onDestroy(releaseViewportGuard);
     await this.loadRecentEntries();
   }
 

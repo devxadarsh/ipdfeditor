@@ -32,6 +32,10 @@ import {
   ResizeMode,
 } from '../../../../core/models/pdf.models';
 import { generateShapeSvgPath } from '../../../../core/utilities/shape-paths.util';
+import {
+  computeNoZoomTextareaMetrics,
+  isTouchZoomProneDevice,
+} from '../../../../core/utilities/ios-text-zoom-guard.util';
 import { ALL_SHAPE_DEFINITIONS, getIconBoxStyles, getIconGlyphStyles } from '../../../../core/constants/shapes';
 import {
   TEXT_PAD_X,
@@ -167,10 +171,12 @@ export class EditorOverlayComponent implements OnDestroy {
   readonly width = input.required<number>();
   readonly height = input.required<number>();
 
+  private readonly touchZoomGuard = isTouchZoomProneDevice();
+
   readonly touchAction = computed(() => {
     const t = this.tool();
     if (t === 'hand' || t === 'select' || t === 'content-edit') {
-      return 'pan-x pan-y pinch-zoom';
+      return 'manipulation';
     }
     return 'none';
   });
@@ -181,6 +187,42 @@ export class EditorOverlayComponent implements OnDestroy {
     const id = this.editingId();
     const a = this.annotations().find((it) => it.id === id);
     return a && a.type === 'text' ? a : null;
+  });
+
+  /** Inline textarea style with iOS >=16px zoom guard so double-tap editing never zooms the viewport. */
+  readonly editingTextStyle = computed<Record<string, string> | null>(() => {
+    const t = this.editingText();
+    if (!t) {
+      return null;
+    }
+    const metrics = computeNoZoomTextareaMetrics(t.fontSize, null, 0, this.touchZoomGuard);
+    const scale = metrics.scale;
+    const style: Record<string, string> = {
+      left: `${t.rect.x}px`,
+      top: `${t.rect.y}px`,
+      width: `${t.rect.width / scale}px`,
+      height: `${t.rect.height / scale}px`,
+      'font-size': `${metrics.fontSizePx}px`,
+      'font-family': t.fontFamily,
+      'font-weight': String(t.fontWeight),
+      'font-style': t.italic ? 'italic' : 'normal',
+      'text-decoration': t.underline ? 'underline' : 'none',
+      color: t.color,
+      'text-align': t.align,
+      'text-transform': t.transform ?? 'none',
+      'line-height': String(t.lineHeight ?? 1.35),
+      'letter-spacing': `${(t.letterSpacing ?? 0) / scale}px`,
+      'background-color':
+        t.backgroundColor && t.backgroundColor !== 'transparent'
+          ? t.backgroundColor
+          : 'rgba(255, 255, 255, 0.95)',
+    };
+    if (metrics.scaled) {
+      style['padding'] = `${8 / scale}px ${10 / scale}px`;
+      style['transform'] = `scale(${scale})`;
+      style['transform-origin'] = '0 0';
+    }
+    return style;
   });
 
   readonly draft = signal<DraftMark | null>(null);

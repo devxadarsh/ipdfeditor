@@ -1,0 +1,127 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mob-nt__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 1px 0;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.mob-nt__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  margin-right: 2px;
+  color: var(--pf-on-surface-variant);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.mob-nt__pill {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: var(--pf-radius-full);
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-surface-container-lowest);
+  color: var(--pf-on-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+
+  &--active {
+    background: var(--pf-primary);
+    border-color: var(--pf-primary);
+    color: var(--pf-on-primary);
+  }
+
+  &:disabled {
+    opacity: 0.42;
+    cursor: default;
+  }
+}
+
+.mob-nt__divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--pf-outline-variant);
+  flex-shrink: 0;
+}
+
+.mob-nt__swatch {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: var(--pf-radius-full);
+  border: 2px solid var(--pf-outline-variant);
+  padding: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, opacity 0.15s ease;
+
+  &--active {
+    border-color: var(--pf-primary);
+    transform: scale(1.1);
+  }
+
+  &:disabled {
+    opacity: 0.42;
+    cursor: default;
+  }
+}
+
+.mob-nt__color-picker {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: var(--pf-radius-full);
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-surface-container-lowest);
+  color: var(--pf-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+  cursor: pointer;
+  overflow: hidden;
+
+  input[type='color'] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+  }
+
+  &--disabled {
+    opacity: 0.42;
+    pointer-events: none;
+  }
+}

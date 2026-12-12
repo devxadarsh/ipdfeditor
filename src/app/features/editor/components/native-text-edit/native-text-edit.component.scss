@@ -4,6 +4,7 @@
   display: block;
   box-sizing: border-box;
   pointer-events: auto;
+  touch-action: manipulation;
 }
 
 // Invisible copy of the field's text. Only its line layout is used: a Range
@@ -78,6 +79,7 @@
   overflow: hidden;
   resize: none;
   caret-color: currentColor;
+  touch-action: manipulation;
 
   &:focus {
     outline: none;

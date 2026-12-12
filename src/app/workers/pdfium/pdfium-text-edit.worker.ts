@@ -137,21 +137,85 @@ function writeUtf16(text: string): number {
 
 // ─── Library / document lifecycle ───────────────────────────────────────────
 
-async function ensurePdfium(url: string): Promise<Pdfium> {
+function createProgressReporter(
+  onProgress?: (percent: number) => void,
+): (percent: number) => void {
+  let lastReported = -1;
+  return (percent: number): void => {
+    if (!onProgress) {
+      return;
+    }
+    const rounded = Math.min(100, Math.max(0, Math.round(percent)));
+    if (rounded > lastReported) {
+      lastReported = rounded;
+      onProgress(rounded);
+    }
+  };
+}
+
+async function readResponseWithProgress(
+  response: Response,
+  report: (percent: number) => void,
+  startPercent: number,
+  endPercent: number,
+): Promise<ArrayBuffer> {
+  const totalBytes = Number(response.headers.get('content-length') || 0);
+  const body = response.body;
+  if (!body || !Number.isFinite(totalBytes) || totalBytes <= 0) {
+    const buffer = await response.arrayBuffer();
+    report(endPercent);
+    return buffer;
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loadedBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (value) {
+      chunks.push(value);
+      loadedBytes += value.byteLength;
+      const ratio = Math.min(1, loadedBytes / totalBytes);
+      report(startPercent + ratio * (endPercent - startPercent));
+    }
+  }
+
+  const combined = new Uint8Array(loadedBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  report(endPercent);
+  return combined.buffer;
+}
+
+async function ensurePdfium(
+  url: string,
+  report: (percent: number) => void,
+): Promise<Pdfium> {
   if (pdfium && wasmUrlInUse === url) {
+    report(80);
     return pdfium;
   }
+  report(5);
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Could not load the PDF editing engine (${response.status}).`);
   }
-  const wasmBinary = await response.arrayBuffer();
+  const wasmBinary = await readResponseWithProgress(response, report, 5, 75);
+  report(80);
   const instance = await init({ wasmBinary });
   try {
     instance.PDFiumExt_Init();
   } catch {
     /* Extension init is idempotent; ignore repeated-init noise. */
   }
+  report(88);
   pdfium = instance;
   wasmUrlInUse = url;
   return instance;
@@ -2299,8 +2363,13 @@ function renderRegionMask(
 }
 
 const api: PdfTextEditWorkerApi = {
-  async open(bytes: ArrayBuffer, wasmUrl: string): Promise<PdfNativeTextOpenResult> {
-    await ensurePdfium(wasmUrl);
+  async open(
+    bytes: ArrayBuffer,
+    wasmUrl: string,
+    onProgress?: (percent: number) => void,
+  ): Promise<PdfNativeTextOpenResult> {
+    const report = createProgressReporter(onProgress);
+    await ensurePdfium(wasmUrl, report);
     const instance = pdfium!;
     closeDocument();
 
@@ -2308,6 +2377,7 @@ const api: PdfTextEditWorkerApi = {
     if (!size) {
       throw new Error('The document is empty.');
     }
+    report(92);
     docBytesPtr = alloc(size);
     heap().set(new Uint8Array(bytes), docBytesPtr);
 
@@ -2324,6 +2394,7 @@ const api: PdfTextEditWorkerApi = {
       throw new Error(`Could not open the PDF for text editing (code ${errorCode}).`);
     }
 
+    report(100);
     return {
       pageCount: instance.FPDF_GetPageCount(docPtr),
       encrypted: false,

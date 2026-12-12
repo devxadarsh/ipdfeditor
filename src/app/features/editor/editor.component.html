@@ -1177,6 +1177,14 @@
             <i class="fa-solid fa-eye-dropper"></i>
           </label>
         </div>
+      } @else if (state.tool() === 'content-edit') {
+        <app-mobile-native-text-bar
+          [nativeTarget]="nativeTextTarget()"
+          [busy]="textEdit.applying()"
+          (styleChange)="onNativeStyleChange($event)"
+          (alignChange)="onNativeAlignChange($event)"
+          (openFullOptions)="openPropertiesSheet()"
+        />
       }
     </div>
   }
@@ -1260,12 +1268,40 @@
           <span class="d-inline d-md-none"> — tap a paragraph, line or table cell to edit it.</span>
         </span>
         @if (textEdit.loading()) {
-          <span class="editor__native-banner-state">
-            <i class="fa-solid fa-spinner fa-spin"></i> Preparing engine…
+          <span
+            class="editor__native-banner-state"
+            role="progressbar"
+            aria-label="Preparing PDF text editing engine"
+            [attr.aria-valuenow]="textEdit.progress()"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>Preparing… {{ textEdit.progress() }}%</span>
+            <span class="editor__native-banner-progress" aria-hidden="true">
+              <span
+                class="editor__native-banner-progress-fill"
+                [style.width.%]="textEdit.progress()"
+              ></span>
+            </span>
           </span>
         } @else if (textEdit.applying()) {
-          <span class="editor__native-banner-state">
-            <i class="fa-solid fa-spinner fa-spin"></i> Applying…
+          <span
+            class="editor__native-banner-state"
+            role="progressbar"
+            aria-label="Applying PDF text edit"
+            [attr.aria-valuenow]="textEdit.progress()"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>Applying… {{ textEdit.progress() }}%</span>
+            <span class="editor__native-banner-progress" aria-hidden="true">
+              <span
+                class="editor__native-banner-progress-fill"
+                [style.width.%]="textEdit.progress()"
+              ></span>
+            </span>
           </span>
         }
       </div>
@@ -1459,39 +1495,41 @@
     </div>
   }
 
-    <!-- Mobile Option Bar (Always displays selected tool name, mode, and options trigger) -->
-    <div class="editor__mobile-option-bar" aria-label="Selected tool status">
-      <div class="editor__mob-opt-left">
-        <span class="editor__mob-opt-badge">
-          <i [class]="currentToolIcon()"></i>
-          <span class="editor__mob-opt-name">{{ currentToolName() }}</span>
-        </span>
-        <span class="editor__mob-opt-hint">{{ currentToolHint() }}</span>
+    <!-- Mobile Option Bar (Displayed for non-native-text tools; native text edit has its own docked banner + quick bar) -->
+    @if (!contentEditMode()) {
+      <div class="editor__mobile-option-bar" aria-label="Selected tool status">
+        <div class="editor__mob-opt-left">
+          <span class="editor__mob-opt-badge">
+            <i [class]="currentToolIcon()"></i>
+            <span class="editor__mob-opt-name">{{ currentToolName() }}</span>
+          </span>
+          <span class="editor__mob-opt-hint">{{ currentToolHint() }}</span>
+        </div>
+        @if (state.pendingPlacement()) {
+          <button
+            type="button"
+            class="editor__mob-opt-btn editor__mob-opt-btn--cancel"
+            (click)="cancelPendingPlacement()"
+            title="Cancel placement"
+            aria-label="Cancel placement"
+          >
+            <i class="fa-solid fa-xmark"></i>
+            <span>Cancel</span>
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="editor__mob-opt-btn"
+            (click)="openPropertiesSheet()"
+            title="Open full options"
+            aria-label="Open full options"
+          >
+            <i class="fa-solid fa-sliders"></i>
+            <span>Options</span>
+          </button>
+        }
       </div>
-      @if (state.pendingPlacement()) {
-        <button
-          type="button"
-          class="editor__mob-opt-btn editor__mob-opt-btn--cancel"
-          (click)="cancelPendingPlacement()"
-          title="Cancel placement"
-          aria-label="Cancel placement"
-        >
-          <i class="fa-solid fa-xmark"></i>
-          <span>Cancel</span>
-        </button>
-      } @else {
-        <button
-          type="button"
-          class="editor__mob-opt-btn"
-          (click)="openPropertiesSheet()"
-          title="Open full options"
-          aria-label="Open full options"
-        >
-          <i class="fa-solid fa-sliders"></i>
-          <span>Options</span>
-        </button>
-      }
-    </div>
+    }
   }
 
   <div class="editor__body"

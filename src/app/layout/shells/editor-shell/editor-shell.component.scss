@@ -14,6 +14,19 @@
   min-height: 0;
   overflow: hidden;
   position: relative;
+  touch-action: manipulation;
+}
+
+@media (display-mode: standalone) {
+  .editor-shell {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+:host-context(html[data-display-mode='standalone']) {
+  .editor-shell {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
 }
 
 /* ---- Header (48px) ---- */

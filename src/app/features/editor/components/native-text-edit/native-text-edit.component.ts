@@ -11,6 +11,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import {
+  computeNoZoomTextareaMetrics,
+  isTouchZoomProneDevice,
+} from '../../../../core/utilities/ios-text-zoom-guard.util';
 
 /** One painted selection band, in the field's local CSS pixels. */
 interface SelectionBand {
@@ -96,11 +100,19 @@ export class NativeTextEditComponent implements AfterViewInit, OnDestroy {
   /** Raw value on every keystroke so the caller can widen the box. */
   readonly edited = output<string>();
 
-  /** Typography of the run exactly as the page draws it. */
+  private readonly touchZoomGuard = isTouchZoomProneDevice();
+
+  /** Typography of the run exactly as the page draws it (with iOS >=16px zoom guard on touch devices). */
   readonly areaStyle = computed<Record<string, string>>(() => {
     const visible = this.textVisible();
+    const metrics = computeNoZoomTextareaMetrics(
+      this.fontSizePx(),
+      this.lineHeightPx(),
+      this.strokePx(),
+      this.touchZoomGuard,
+    );
     const style: Record<string, string> = {
-      'font-size': `${this.fontSizePx()}px`,
+      'font-size': `${metrics.fontSizePx}px`,
       'font-family': this.fontFamily(),
       // Hidden glyphs leave the page's own text visible, pixel for pixel, until
       // the user actually changes something.
@@ -111,12 +123,17 @@ export class NativeTextEditComponent implements AfterViewInit, OnDestroy {
       'font-weight': this.bold() ? '700' : '400',
       'font-style': this.italic() ? 'italic' : 'normal',
       'line-height':
-        this.lineHeightPx() !== null ? `${this.lineHeightPx()}px` : '1',
+        metrics.lineHeightPx !== null ? `${metrics.lineHeightPx}px` : '1',
       'text-align': this.align(),
     };
-    const stroke = this.strokePx();
-    if (visible && stroke > 0) {
-      style['-webkit-text-stroke-width'] = `${stroke}px`;
+    if (metrics.scaled) {
+      style['width'] = `${metrics.widthPercent}%`;
+      style['height'] = `${metrics.heightPercent}%`;
+      style['transform'] = `scale(${metrics.scale})`;
+      style['transform-origin'] = '0 0';
+    }
+    if (visible && metrics.strokePx > 0) {
+      style['-webkit-text-stroke-width'] = `${metrics.strokePx}px`;
       style['-webkit-text-stroke-color'] = 'currentColor';
     }
     return style;
@@ -131,17 +148,22 @@ export class NativeTextEditComponent implements AfterViewInit, OnDestroy {
   readonly selectionRects = signal<readonly SelectionBand[]>([]);
 
   /**
-   * Typography for the invisible measuring mirror. Same metrics as the field
-   * with no paint, so a `Range` over its text reports the field's line boxes.
+   * Typography for the invisible measuring mirror. Always uses unscaled local
+   * metrics so a `Range` over its text reports exact local pixel line boxes.
    */
   readonly mirrorStyle = computed<Record<string, string>>(() => {
-    const style: Record<string, string> = {
-      ...this.areaStyle(),
+    return {
+      'font-size': `${this.fontSizePx()}px`,
+      'font-family': this.fontFamily(),
       color: 'transparent',
       'caret-color': 'transparent',
+      'font-weight': this.bold() ? '700' : '400',
+      'font-style': this.italic() ? 'italic' : 'normal',
+      'line-height':
+        this.lineHeightPx() !== null ? `${this.lineHeightPx()}px` : '1',
+      'text-align': this.align(),
       'white-space': this.multiline() ? 'pre-wrap' : 'pre',
     };
-    return style;
   });
 
   private settled = false;

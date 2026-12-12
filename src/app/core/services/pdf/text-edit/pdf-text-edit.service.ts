@@ -97,6 +97,8 @@ export class PdfTextEditService implements OnDestroy {
   readonly status = signal<PdfTextEditStatus>('idle');
   readonly loading = signal(false);
   readonly applying = signal(false);
+  /** Real progress percentage (0–100) while preparing the engine or applying edits. */
+  readonly progress = signal(0);
   readonly lastError = signal<string | null>(null);
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
@@ -139,10 +141,16 @@ export class PdfTextEditService implements OnDestroy {
 
     this.status.set('opening');
     this.loading.set(true);
+    this.progress.set(0);
     this.lastError.set(null);
     try {
       const api = this.getApi();
-      await api.open(bytes, this.resolveWasmUrl());
+      const onProgress = Comlink.proxy((percent: number) => {
+        const clamped = Math.min(100, Math.max(0, Math.round(percent)));
+        this.progress.set(clamped);
+      });
+      await api.open(bytes, this.resolveWasmUrl(), onProgress);
+      this.progress.set(100);
       this.openedBytes = bytes;
       this.currentBytes = bytes;
       this.runCache.clear();
@@ -160,6 +168,7 @@ export class PdfTextEditService implements OnDestroy {
       throw error;
     } finally {
       this.loading.set(false);
+      this.progress.set(0);
     }
   }
 
@@ -313,6 +322,7 @@ export class PdfTextEditService implements OnDestroy {
     }
 
     this.applying.set(true);
+    this.progress.set(15);
     this.lastError.set(null);
     try {
       const result = await this.getApi().applyEdits(pageIndex, edits);
@@ -321,7 +331,9 @@ export class PdfTextEditService implements OnDestroy {
           result.warnings[0] || 'The text object could not be updated.',
         );
       }
+      this.progress.set(60);
       const bytes = await this.getApi().save();
+      this.progress.set(100);
 
       const coalesceKey = options?.coalesceKey ?? null;
       const shouldPush =
@@ -357,6 +369,7 @@ export class PdfTextEditService implements OnDestroy {
       throw error;
     } finally {
       this.applying.set(false);
+      this.progress.set(0);
     }
   }
 
@@ -379,10 +392,16 @@ export class PdfTextEditService implements OnDestroy {
     }
     const entry = source.pop()!;
     this.applying.set(true);
+    this.progress.set(20);
     this.lastError.set(null);
     try {
+      const onProgress = Comlink.proxy((percent: number) => {
+        const clamped = Math.min(100, Math.max(0, Math.round(percent)));
+        this.progress.set(clamped);
+      });
       // Comlink clones the buffer, so the snapshot itself stays intact.
-      await this.getApi().open(entry.bytes.slice(0), this.resolveWasmUrl());
+      await this.getApi().open(entry.bytes.slice(0), this.resolveWasmUrl(), onProgress);
+      this.progress.set(100);
       if (this.currentBytes) {
         target.push({ bytes: this.currentBytes, pageIndex: entry.pageIndex });
         trimSnapshots(target);
@@ -402,6 +421,7 @@ export class PdfTextEditService implements OnDestroy {
       throw error;
     } finally {
       this.applying.set(false);
+      this.progress.set(0);
     }
   }
 

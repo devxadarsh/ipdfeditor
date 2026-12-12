@@ -744,7 +744,9 @@
   justify-content: flex-start;
   padding: 12px 18px 28px 18px;
   box-sizing: border-box;
-  touch-action: pan-x pan-y pinch-zoom;
+  // Let native single-finger scroll work while preventing browser double-tap/pinch
+  // viewport zoom (PDF zoom is handled by the editor's two-finger pinch & controls).
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -1278,6 +1280,7 @@
   right: 0;
   bottom: 0;
   max-height: 75vh;
+  max-height: 80dvh;
   background: var(--pf-surface-container-lowest);
   border-radius: 18px 18px 0 0;
   box-shadow: var(--pf-shadow-4);
@@ -1530,9 +1533,11 @@
 
 .editor__bottomsheet-content {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 10px;
+  padding: 10px 12px 18px;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 @keyframes fadeIn {
@@ -1635,7 +1640,7 @@
 
   /* Mobile Body containing Workspace - automatically adjusts height to fill available space */
   .editor__body {
-    order: 4;
+    order: 5;
     display: flex !important;
     flex-direction: column;
     grid-template-columns: 1fr !important;
@@ -1666,6 +1671,7 @@
     padding: 12px 18px 28px 18px;
     box-sizing: border-box;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     align-items: normal;
     justify-content: flex-start;
   }
@@ -1674,7 +1680,7 @@
   .editor__mobile-drawing-panel {
     display: flex !important;
     flex-direction: column;
-    order: 5;
+    order: 6;
     flex-shrink: 0;
     min-height: 76px;
     max-height: 80px;
@@ -1736,16 +1742,20 @@
     }
   }
 
-  /* Move toolbar to bottom — compact & clean */
+  /* Move toolbar to bottom — full-width flat row matching upper bars */
   .editor__toolbar {
     display: flex !important;
-    order: 6;
+    order: 7;
     flex-shrink: 0;
-    padding: 3px 6px max(4px, env(safe-area-inset-bottom, 4px)) 6px;
+    width: 100%;
+    padding: 4px 8px max(4px, env(safe-area-inset-bottom, 4px)) 8px;
     border-top: 1px solid var(--pf-outline-variant);
     border-bottom: none;
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
     background: var(--pf-surface-container-lowest);
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+    box-shadow: none;
     z-index: 50;
     gap: 0;
   }
@@ -1756,8 +1766,8 @@
     flex-wrap: nowrap;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    gap: 4px;
-    padding: 1px 2px;
+    gap: 6px;
+    padding: 0;
     align-items: center;
 
     &::-webkit-scrollbar {
@@ -1767,11 +1777,16 @@
 
   .editor__toolset {
     flex-shrink: 0;
-    gap: 2px;
-    padding: 2px;
-    background: var(--pf-surface-container);
-    border: 1px solid var(--pf-outline-variant);
-    border-radius: 8px;
+    gap: 4px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+
+    &:not(:last-child) {
+      padding-right: 6px;
+      border-right: 1px solid var(--pf-outline-variant);
+    }
   }
 
   .editor__tool {
@@ -2525,7 +2540,7 @@
   z-index: 40;
   cursor: text;
   background: transparent;
-  touch-action: pan-x pan-y pinch-zoom;
+  touch-action: manipulation;
 }
 
 // Persistent markers for every editable section while the text tool is on.
@@ -2671,35 +2686,45 @@
   }
 }
 
+/* Docked in-flow strip outside the PDF canvas so it never obscures editable page text */
 .editor__native-banner {
-  position: absolute;
-  top: 48px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 120;
+  position: relative;
+  flex-shrink: 0;
+  z-index: 24;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  background: var(--pf-surface-container-high, #1e293b);
-  color: var(--pf-on-surface, #ffffff);
-  border: 1px solid var(--pf-primary, #3b82f6);
-  padding: 6px 10px 6px 16px;
-  border-radius: 24px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(59, 130, 246, 0.2);
-  font-size: 13px;
+  padding: 5px 14px;
+  background: var(--pf-surface-container-low);
+  color: var(--pf-on-surface);
+  border-bottom: 1px solid var(--pf-outline-variant);
+  box-shadow: inset 3px 0 0 var(--pf-primary);
+  font-size: 12.5px;
   font-weight: 500;
-  white-space: nowrap;
-  animation: bannerSlideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  line-height: 1.3;
+  touch-action: manipulation;
 }
 
 .editor__native-banner-content {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 
   > i {
-    color: var(--pf-primary, #3b82f6);
-    font-size: 14px;
+    color: var(--pf-primary);
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -2707,33 +2732,58 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #bfdbfe;
-  font-size: 12px;
+  color: var(--pf-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.editor__native-banner-progress {
+  display: inline-block;
+  width: 44px;
+  height: 4px;
+  border-radius: var(--pf-radius-full);
+  background: var(--pf-surface-container-highest);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.editor__native-banner-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--pf-radius-full);
+  background: var(--pf-primary);
+  transition: width 0.15s ease-out;
 }
 
 .editor__native-banner-actions {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .editor__native-banner-btn,
 .editor__native-banner-exit {
-  border: none;
-  background: rgba(255, 255, 255, 0.14);
-  color: inherit;
-  border-radius: 14px;
-  padding: 4px 10px;
+  border: 1px solid var(--pf-outline-variant);
+  background: var(--pf-surface-container-lowest);
+  color: var(--pf-on-surface);
+  border-radius: var(--pf-radius-full);
+  padding: 3px 10px;
+  min-height: 26px;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  transition: background 0.15s ease, opacity 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 
   &:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.24);
+    background: var(--pf-surface-container-high);
+    border-color: var(--pf-outline);
   }
 
   &:disabled {
@@ -2743,29 +2793,228 @@
 }
 
 .editor__native-banner-exit:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
+  background: var(--pf-error-container);
+  border-color: var(--pf-error);
+  color: var(--pf-on-error-container);
 }
 
 @media (max-width: 768px) {
   .editor__native-banner {
-    top: auto;
-    bottom: 58px;
-    left: 10px;
-    right: 10px;
-    transform: none;
-    width: auto;
-    max-width: calc(100% - 20px);
-    box-sizing: border-box;
-    justify-content: space-between;
-    padding: 8px 12px;
-    border-radius: 12px;
-    font-size: 12px;
-    white-space: normal;
-    z-index: 95;
-    background: #1e293b;
-    border: 1.5px solid #3b82f6;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-    animation: bannerSlideUpMobile 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    order: 4;
+    padding: 4px 10px;
+    gap: 8px;
+    font-size: 11.5px;
+  }
+
+  .editor__native-banner-actions {
+    gap: 4px;
+  }
+
+  .editor__native-banner-btn,
+  .editor__native-banner-exit {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+}
+
+/* ─── PWA Standalone Mode: Full-Width Flat Bottom Rows & Animations (iOS Home Bar Clearance) ─── */
+@mixin editor-pwa-mobile-bottom-dock {
+  .editor__toolbar {
+    position: relative;
+    overflow: visible;
+    width: 100%;
+    margin: 0 0 max(24px, calc(env(safe-area-inset-bottom, 0px) + 14px)) 0;
+    padding: 5px max(8px, env(safe-area-inset-right, 8px)) 5px
+      max(8px, env(safe-area-inset-left, 8px));
+    border-top: 1px solid var(--pf-outline-variant);
+    border-bottom: 1px solid var(--pf-outline-variant);
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+    background: var(--pf-surface-container-lowest);
+    box-shadow: none;
+    animation: pwaToolbarFloatIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+    /* Animated brand-gradient accent bar along the bottom edge of the toolbar */
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2.5px;
+      border-radius: 0;
+      background: var(--pf-gradient-brand);
+      pointer-events: none;
+      transform-origin: center;
+      animation: pwaDockBarPulse 2.8s ease-in-out infinite;
+    }
+
+    /* Soft animated buffer indicator in the bottom safe-area margin beneath the toolbar */
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -12px;
+      width: 56px;
+      height: 4px;
+      border-radius: var(--pf-radius-full);
+      background: var(--pf-gradient-brand);
+      pointer-events: none;
+      transform-origin: center;
+      animation: pwaDockGlowFloat 2.8s ease-in-out infinite;
+    }
+  }
+
+  .editor__tool {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease;
+
+    &:active {
+      transform: scale(0.9);
+    }
+
+    &--active {
+      animation: pwaToolPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    &--dropdown {
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      min-height: 36px;
+    }
+  }
+
+  .editor__mobile-drawing-panel {
+    width: 100%;
+    margin: 0;
+    padding: 4px max(8px, env(safe-area-inset-right, 8px)) 4px
+      max(8px, env(safe-area-inset-left, 8px));
+    border-top: 1px solid var(--pf-outline-variant);
+    border-bottom: none;
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+    box-shadow: none;
+    animation: pwaPanelSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .editor__placement-banner {
+    bottom: calc(68px + max(22px, calc(env(safe-area-inset-bottom, 0px) + 12px)));
+  }
+
+  .editor__bottomsheet {
+    padding-bottom: max(18px, env(safe-area-inset-bottom, 18px));
+  }
+}
+
+@media (max-width: 768px) and (display-mode: standalone),
+  (max-width: 768px) and (display-mode: fullscreen),
+  (max-width: 768px) and (display-mode: minimal-ui) {
+  @include editor-pwa-mobile-bottom-dock;
+}
+
+@media (max-width: 768px) {
+  :host-context(html[data-display-mode='standalone']) {
+    @include editor-pwa-mobile-bottom-dock;
+  }
+}
+
+@keyframes pwaToolbarFloatIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pwaPanelSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pwaToolPop {
+  0% {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pwaDockBarPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scaleX(0.55);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes pwaDockGlowFloat {
+  0%, 100% {
+    opacity: 0.3;
+    transform: translateX(-50%) scaleX(0.75);
+  }
+  50% {
+    opacity: 0.8;
+    transform: translateX(-50%) scaleX(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor__toolbar,
+  .editor__toolbar::before,
+  .editor__toolbar::after,
+  .editor__mobile-drawing-panel,
+  .editor__tool--active {
+    animation: none !important;
+  }
+
+  .editor__tool {
+    transition: none !important;
+
+    &:active {
+      transform: none !important;
+    }
+  }
+}
+
+:host-context([data-reduce-motion='true']) {
+  .editor__toolbar,
+  .editor__toolbar::before,
+  .editor__toolbar::after,
+  .editor__mobile-drawing-panel,
+  .editor__tool--active {
+    animation: none !important;
+  }
+
+  .editor__tool {
+    transition: none !important;
+
+    &:active {
+      transform: none !important;
+    }
   }
 }

@@ -1921,278 +1921,281 @@
     </app-panel-section>
   } @else if (activeTool() === 'content-edit') {
     <app-panel-section title="PDF Text" icon="fa-solid fa-i-cursor">
-      @if (nativeTarget(); as nt) {
-        <div class="props__group">
-          <div class="props__row props__row--between">
-            <span class="props__label">Selected text</span>
-            <span class="props__hint-inline" [title]="nt.fontName">{{ displayFontName(nt.fontName) || 'Embedded font' }}</span>
-          </div>
-          <textarea
-            class="pf-input props__textarea"
-            rows="3"
-            [value]="nt.text"
-            [disabled]="nativeBusy()"
-            (change)="emitNativeText($any($event.target).value, nt.text)"
-            (keydown)="onNativeTextKeydown($event)"
-            placeholder="Edit the selected PDF text…"
-            aria-label="Edit selected PDF text"
-          ></textarea>
+      @let nt = nativeTarget();
+      @let nativeDisabled = nativeBusy() || !nt;
+
+      @if (!nt) {
+        <p class="props__hint props__native-hint">
+          <i class="fa-solid fa-hand-pointer"></i>
+          Tap any paragraph, line, or table cell on the page to edit its text and style.
+        </p>
+      }
+
+      <div class="props__group">
+        <div class="props__row props__row--between">
+          <span class="props__label">Selected text</span>
+          <span class="props__hint-inline" [title]="nt?.fontName || ''">{{ nt ? (displayFontName(nt.fontName) || 'Embedded font') : 'No text selected' }}</span>
+        </div>
+        <textarea
+          class="pf-input props__textarea"
+          rows="3"
+          [value]="nt?.text ?? ''"
+          [disabled]="nativeDisabled"
+          (change)="nt && emitNativeText($any($event.target).value, nt.text)"
+          (keydown)="onNativeTextKeydown($event)"
+          placeholder="Tap text on the page to edit…"
+          aria-label="Edit selected PDF text"
+        ></textarea>
+        @if (nt) {
           <p class="props__hint props__native-hint">
             <i class="fa-solid fa-circle-info"></i>
-            Press Ctrl/Cmd + Enter or click away to apply.
+            Press Ctrl/Cmd + Enter or tap away to apply.
           </p>
-        </div>
+        }
+      </div>
 
-        <div class="props__divider"></div>
+      <div class="props__divider"></div>
 
-        <div class="props__group">
-          <label class="props__label">Font</label>
-          <div class="props__row props__row--inline">
-            <select
-              class="pf-input props__select-font"
-              [value]="nt.style.fontFamily"
-              [disabled]="nativeBusy()"
-              (change)="setNativeFamily($any($event.target).value)"
-              aria-label="Font family"
-            >
-              <option value="original">Original font ({{ displayFontName(nt.fontName) || 'embedded' }})</option>
-              @if (nativeFonts().length > 0) {
-                <optgroup label="Document fonts">
-                  @for (family of nativeFonts(); track family.family) {
-                    <option [value]="family.family">{{ family.family }}</option>
-                  }
-                </optgroup>
-              }
-              <optgroup label="Standard fonts">
-                <option value="sans">Helvetica / Arial</option>
-                <option value="serif">Times / Serif</option>
-                <option value="mono">Courier / Mono</option>
+      <div class="props__group">
+        <label class="props__label">Font</label>
+        <div class="props__row props__row--inline">
+          <select
+            class="pf-input props__select-font"
+            [value]="nt?.style?.fontFamily ?? 'original'"
+            [disabled]="nativeDisabled"
+            (change)="setNativeFamily($any($event.target).value)"
+            aria-label="Font family"
+          >
+            <option value="original">Original font ({{ nt ? (displayFontName(nt.fontName) || 'embedded') : 'embedded' }})</option>
+            @if (nativeFonts().length > 0) {
+              <optgroup label="Document fonts">
+                @for (family of nativeFonts(); track family.family) {
+                  <option [value]="family.family">{{ family.family }}</option>
+                }
               </optgroup>
-            </select>
-            <input
-              class="pf-input props__input-size"
-              type="number"
-              min="1"
-              max="400"
-              step="0.5"
-              [value]="nt.style.fontSize"
-              [disabled]="nativeBusy()"
-              (change)="setNativeFontSize($any($event.target).value)"
-              title="Font size in points"
-              aria-label="Font size"
-            />
-          </div>
+            }
+            <optgroup label="Standard fonts">
+              <option value="sans">Helvetica / Arial</option>
+              <option value="serif">Times / Serif</option>
+              <option value="mono">Courier / Mono</option>
+            </optgroup>
+          </select>
+          <input
+            class="pf-input props__input-size"
+            type="number"
+            min="1"
+            max="400"
+            step="0.5"
+            [value]="nt?.style?.fontSize ?? 12"
+            [disabled]="nativeDisabled"
+            (change)="setNativeFontSize($any($event.target).value)"
+            title="Font size in points"
+            aria-label="Font size"
+          />
+        </div>
 
-          @if (nativeFamilyFaces().length > 0) {
-            <p class="props__native-faces" [title]="nativeFamilyFaces().join(', ')">
-              <i class="fa-solid fa-layer-group"></i>
-              {{ nativeFamilyFaces().join(' · ') }}
-            </p>
+        @if (nativeFamilyFaces().length > 0) {
+          <p class="props__native-faces" [title]="nativeFamilyFaces().join(', ')">
+            <i class="fa-solid fa-layer-group"></i>
+            {{ nativeFamilyFaces().join(' · ') }}
+          </p>
+        }
+
+        <div class="props__row props__row--between">
+          <div class="props__seg-group">
+            <button
+              type="button"
+              class="props__seg-btn"
+              [class.props__seg-btn--on]="nt?.style?.bold"
+              [disabled]="nativeDisabled"
+              (click)="nt && toggleNativeBold(nt.style)"
+              title="Bold"
+              aria-label="Bold"
+            >
+              <i class="fa-solid fa-bold"></i>
+            </button>
+            <button
+              type="button"
+              class="props__seg-btn"
+              [class.props__seg-btn--on]="nt?.style?.italic"
+              [disabled]="nativeDisabled"
+              (click)="nt && toggleNativeItalic(nt.style)"
+              title="Italic"
+              aria-label="Italic"
+            >
+              <i class="fa-solid fa-italic"></i>
+            </button>
+            <button
+              type="button"
+              class="props__seg-btn"
+              [class.props__seg-btn--on]="nt?.style?.underline"
+              [disabled]="nativeDisabled"
+              (click)="nt && toggleNativeUnderline(nt.style)"
+              title="Underline"
+              aria-label="Underline"
+            >
+              <i class="fa-solid fa-underline"></i>
+            </button>
+            <button
+              type="button"
+              class="props__seg-btn"
+              [class.props__seg-btn--on]="nt?.style?.strikethrough"
+              [disabled]="nativeDisabled"
+              (click)="nt && toggleNativeStrikethrough(nt.style)"
+              title="Strikethrough"
+              aria-label="Strikethrough"
+            >
+              <i class="fa-solid fa-strikethrough"></i>
+            </button>
+          </div>
+          <input
+            class="pf-color props__color-picker"
+            type="color"
+            [value]="nt ? rgbaToHex(nt.style.color) : '#111827'"
+            [disabled]="nativeDisabled"
+            (change)="nt && setNativeColor($any($event.target).value, nt.style.color.a)"
+            title="Text color"
+            aria-label="Text color"
+          />
+        </div>
+      </div>
+
+      <div class="props__group">
+        <div class="props__row props__row--between">
+          <label class="props__label">Text alignment</label>
+          @if (nt && !nt.canAlign) {
+            <span class="props__hint-inline">Paragraphs only</span>
           }
-
-          <div class="props__row props__row--between">
-            <div class="props__seg-group">
-              <button
-                type="button"
-                class="props__seg-btn"
-                [class.props__seg-btn--on]="nt.style.bold"
-                [disabled]="nativeBusy()"
-                (click)="toggleNativeBold(nt.style)"
-                title="Bold"
-                aria-label="Bold"
-              >
-                <i class="fa-solid fa-bold"></i>
-              </button>
-              <button
-                type="button"
-                class="props__seg-btn"
-                [class.props__seg-btn--on]="nt.style.italic"
-                [disabled]="nativeBusy()"
-                (click)="toggleNativeItalic(nt.style)"
-                title="Italic"
-                aria-label="Italic"
-              >
-                <i class="fa-solid fa-italic"></i>
-              </button>
-              <button
-                type="button"
-                class="props__seg-btn"
-                [class.props__seg-btn--on]="nt.style.underline"
-                [disabled]="nativeBusy()"
-                (click)="toggleNativeUnderline(nt.style)"
-                title="Underline"
-                aria-label="Underline"
-              >
-                <i class="fa-solid fa-underline"></i>
-              </button>
-              <button
-                type="button"
-                class="props__seg-btn"
-                [class.props__seg-btn--on]="nt.style.strikethrough"
-                [disabled]="nativeBusy()"
-                (click)="toggleNativeStrikethrough(nt.style)"
-                title="Strikethrough"
-                aria-label="Strikethrough"
-              >
-                <i class="fa-solid fa-strikethrough"></i>
-              </button>
-            </div>
-            <input
-              class="pf-color props__color-picker"
-              type="color"
-              [value]="rgbaToHex(nt.style.color)"
-              [disabled]="nativeBusy()"
-              (change)="setNativeColor($any($event.target).value, nt.style.color.a)"
-              title="Text color"
-              aria-label="Text color"
-            />
-          </div>
         </div>
-
-        <div class="props__group">
-          <div class="props__row props__row--between">
-            <label class="props__label">Text alignment</label>
-            @if (!nt.canAlign) {
-              <span class="props__hint-inline">Paragraphs only</span>
-            }
-          </div>
-          <div class="props__seg-group props__seg-group--full">
-            <button
-              type="button"
-              class="props__seg-btn props__field--grow"
-              [class.props__seg-btn--on]="nt.align === 'left'"
-              [disabled]="nativeBusy() || !nt.canAlign"
-              (click)="setNativeAlign('left')"
-              title="Align text inside the section to the left"
-              aria-label="Align text left inside section"
-            >
-              <i class="fa-solid fa-align-left"></i> Left
-            </button>
-            <button
-              type="button"
-              class="props__seg-btn props__field--grow"
-              [class.props__seg-btn--on]="nt.align === 'center'"
-              [disabled]="nativeBusy() || !nt.canAlign"
-              (click)="setNativeAlign('center')"
-              title="Center text inside the section"
-              aria-label="Center text inside section"
-            >
-              <i class="fa-solid fa-align-center"></i> Center
-            </button>
-            <button
-              type="button"
-              class="props__seg-btn props__field--grow"
-              [class.props__seg-btn--on]="nt.align === 'right'"
-              [disabled]="nativeBusy() || !nt.canAlign"
-              (click)="setNativeAlign('right')"
-              title="Align text inside the section to the right"
-              aria-label="Align text right inside section"
-            >
-              <i class="fa-solid fa-align-right"></i> Right
-            </button>
-          </div>
-          <p class="props__hint props__native-hint">
-            Aligns every line inside the selected section.
-          </p>
+        <div class="props__seg-group props__seg-group--full">
+          <button
+            type="button"
+            class="props__seg-btn props__field--grow"
+            [class.props__seg-btn--on]="nt?.align === 'left'"
+            [disabled]="nativeDisabled || !nt?.canAlign"
+            (click)="setNativeAlign('left')"
+            title="Align text inside the section to the left"
+            aria-label="Align text left inside section"
+          >
+            <i class="fa-solid fa-align-left"></i> Left
+          </button>
+          <button
+            type="button"
+            class="props__seg-btn props__field--grow"
+            [class.props__seg-btn--on]="nt?.align === 'center'"
+            [disabled]="nativeDisabled || !nt?.canAlign"
+            (click)="setNativeAlign('center')"
+            title="Center text inside the section"
+            aria-label="Center text inside section"
+          >
+            <i class="fa-solid fa-align-center"></i> Center
+          </button>
+          <button
+            type="button"
+            class="props__seg-btn props__field--grow"
+            [class.props__seg-btn--on]="nt?.align === 'right'"
+            [disabled]="nativeDisabled || !nt?.canAlign"
+            (click)="setNativeAlign('right')"
+            title="Align text inside the section to the right"
+            aria-label="Align text right inside section"
+          >
+            <i class="fa-solid fa-align-right"></i> Right
+          </button>
         </div>
-
-        <div class="props__group">
-          <label class="props__label">Section on page</label>
-          <div class="props__seg-group props__seg-group--full">
-            <button
-              type="button"
-              class="props__seg-btn props__field--grow"
-              [disabled]="nativeBusy() || !nt.canAlign"
-              (click)="setNativePageAlign('left')"
-              title="Place section at the page's left text edge"
-              aria-label="Place section at page left"
-            >
-              <i class="fa-solid fa-align-left"></i>
-            </button>
-            <button
-              type="button"
-              class="props__seg-btn props__field--grow"
-              [disabled]="nativeBusy() || !nt.canAlign"
-              (click)="setNativePageAlign('center')"
-              title="Center section on the page"
-              aria-label="Center section on page"
-            >
-              <i class="fa-solid fa-align-center"></i>
-            </button>
-            <button
-              type="button"
-              class="props__seg-btn props__field--grow"
-              [disabled]="nativeBusy() || !nt.canAlign"
-              (click)="setNativePageAlign('right')"
-              title="Place section at the page's right text edge"
-              aria-label="Place section at page right"
-            >
-              <i class="fa-solid fa-align-right"></i>
-            </button>
-            <button
-              type="button"
-              class="props__seg-btn props__field--grow"
-              [disabled]="nativeBusy() || !nt.canAlign"
-              (click)="setNativePageAlign('full')"
-              title="Stretch section across the page's text width"
-              aria-label="Stretch section to page width"
-            >
-              <i class="fa-solid fa-arrows-left-right"></i>
-            </button>
-          </div>
-          <p class="props__hint props__native-hint">
-            Moves the whole section inside the page's text frame. Use Full to
-            span the page width.
-          </p>
-        </div>
-
-        <div class="props__group">
-          <label class="props__label">Quick Sizes</label>
-          <div class="props__native-sizes">
-            @for (size of nativeFontSizes; track size) {
-              <button
-                type="button"
-                class="props__seg-btn"
-                [class.props__seg-btn--on]="nt.style.fontSize === size"
-                [disabled]="nativeBusy()"
-                (click)="setNativeFontSize(size)"
-              >
-                {{ size }}
-              </button>
-            }
-          </div>
-        </div>
-
-        <div class="props__group">
-          <label class="props__label">Text Color</label>
-          <div class="props__swatches">
-            @for (s of textColorSwatches; track s.value) {
-              <button
-                type="button"
-                class="props__swatch"
-                [class.props__swatch--on]="rgbaToHex(nt.style.color) === s.value"
-                [style.background]="s.value"
-                [title]="s.label"
-                [disabled]="nativeBusy()"
-                [attr.aria-label]="'Set text color to ' + s.label"
-                (click)="setNativeColor(s.value, nt.style.color.a)"
-              ></button>
-            }
-          </div>
-        </div>
-
-        <p class="props__native-hint">
-          <i class="fa-solid fa-circle-info"></i>
-          Changes are written into the real PDF text object — not an overlay.
+        <p class="props__hint props__native-hint">
+          Aligns every line inside the selected section.
         </p>
-      } @else {
-        <div class="props__group">
-          <p class="pf-text-muted props__empty-text">
-            Click any sentence or word on the page to edit it. Its font, size,
-            emphasis and colour tools appear here.
-          </p>
+      </div>
+
+      <div class="props__group">
+        <label class="props__label">Section on page</label>
+        <div class="props__seg-group props__seg-group--full">
+          <button
+            type="button"
+            class="props__seg-btn props__field--grow"
+            [disabled]="nativeDisabled || !nt?.canAlign"
+            (click)="setNativePageAlign('left')"
+            title="Place section at the page's left text edge"
+            aria-label="Place section at page left"
+          >
+            <i class="fa-solid fa-align-left"></i>
+          </button>
+          <button
+            type="button"
+            class="props__seg-btn props__field--grow"
+            [disabled]="nativeDisabled || !nt?.canAlign"
+            (click)="setNativePageAlign('center')"
+            title="Center section on the page"
+            aria-label="Center section on page"
+          >
+            <i class="fa-solid fa-align-center"></i>
+          </button>
+          <button
+            type="button"
+            class="props__seg-btn props__field--grow"
+            [disabled]="nativeDisabled || !nt?.canAlign"
+            (click)="setNativePageAlign('right')"
+            title="Place section at the page's right text edge"
+            aria-label="Place section at page right"
+          >
+            <i class="fa-solid fa-align-right"></i>
+          </button>
+          <button
+            type="button"
+            class="props__seg-btn props__field--grow"
+            [disabled]="nativeDisabled || !nt?.canAlign"
+            (click)="setNativePageAlign('full')"
+            title="Stretch section across the page's text width"
+            aria-label="Stretch section to page width"
+          >
+            <i class="fa-solid fa-arrows-left-right"></i>
+          </button>
         </div>
-      }
+        <p class="props__hint props__native-hint">
+          Moves the whole section inside the page's text frame. Use Full to
+          span the page width.
+        </p>
+      </div>
+
+      <div class="props__group">
+        <label class="props__label">Quick Sizes</label>
+        <div class="props__native-sizes">
+          @for (size of nativeFontSizes; track size) {
+            <button
+              type="button"
+              class="props__seg-btn"
+              [class.props__seg-btn--on]="nt?.style?.fontSize === size"
+              [disabled]="nativeDisabled"
+              (click)="setNativeFontSize(size)"
+            >
+              {{ size }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="props__group">
+        <label class="props__label">Text Color</label>
+        <div class="props__swatches">
+          @for (s of textColorSwatches; track s.value) {
+            <button
+              type="button"
+              class="props__swatch"
+              [class.props__swatch--on]="nt && rgbaToHex(nt.style.color) === s.value"
+              [style.background]="s.value"
+              [title]="s.label"
+              [disabled]="nativeDisabled"
+              [attr.aria-label]="'Set text color to ' + s.label"
+              (click)="nt && setNativeColor(s.value, nt.style.color.a)"
+            ></button>
+          }
+        </div>
+      </div>
+
+      <p class="props__native-hint">
+        <i class="fa-solid fa-circle-info"></i>
+        Changes are written into the real PDF text object — not an overlay.
+      </p>
     </app-panel-section>
   } @else if (activeTool() === 'select') {
     <app-panel-section title="Selection Options" icon="fa-solid fa-arrow-pointer">
